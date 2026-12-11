@@ -78,8 +78,9 @@ const dateLine = formatLongDate(buildDate);
     </p>
     <p>
       Times are Pacific time. Events come from public local calendars, with no key and no account.
-      The county and library calendars are read when the page is built. The Colfax calendar is read on
-      every visit. Some town calendars block browsers, so the page may show the calendar links instead.
+      The county, library and Grass Valley calendars are read when the page is built. The Colfax
+      calendar is read on every visit. Some town calendars block browsers, so the page may show the
+      calendar links instead.
     </p>
   </footer>
 </Layout>
@@ -361,7 +362,7 @@ const dateLine = formatLongDate(buildDate);
 
   function savedStamp(savedCount: number): string {
     if (savedCount > 0) {
-      return 'County and library calendars from this build, plus the live Colfax calendar.';
+      return 'County, library and Grass Valley calendars from this build, plus the live Colfax calendar.';
     }
     if (eventsSnapshot.day && eventsSnapshot.day !== today) {
       return `Live Colfax calendar. This build is for ${shortDay(eventsSnapshot.day)}.`;

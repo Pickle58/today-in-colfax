@@ -1,9 +1,11 @@
 {
-  "generatedAt": "2026-12-11T22:22:21.793Z",
+  "generatedAt": "2026-12-11T23:12:46.508Z",
   "day": "2026-12-11",
   "sources": [
     "Nevada County",
-    "Nevada County Library"
+    "Nevada County Library",
+    "Grass Valley Downtown",
+    "Miners Foundry and Center for the Arts"
   ],
   "events": [
     {
@@ -21,6 +23,30 @@
       "note": "",
       "url": null,
       "sortMinutes": 660
+    },
+    {
+      "title": "Poetry Open Mic",
+      "town": "Grass Valley",
+      "timeLabel": "5:00 pm – 6:00 pm",
+      "note": "Facilitated by Rev. Lani Howard In Person or via Zoom Meeting ID: 869 2826 3228 5:00 pm (PT) Bring your favorite poem to share. Maybe you…",
+      "url": "https://sierracenter.org/events%2C-groups%2C-classes",
+      "sortMinutes": 1020
+    },
+    {
+      "title": "58th Annual Cornish Christmas",
+      "town": "Grass Valley",
+      "timeLabel": "6:00 pm – 9:00 pm",
+      "note": "A cherished tradition that brings our community together with warmth, light, and holiday cheer. Step into a winter wonderland in historic…",
+      "url": "https://downtowngrassvalley.com/gvda-events/58th-annual-cornish-christmas-2026/",
+      "sortMinutes": 1080
+    },
+    {
+      "title": "Victorian Christmas at the Foundry!",
+      "town": "Nevada City",
+      "timeLabel": "Through Dec 19",
+      "note": "",
+      "url": "https://minersfoundry.org/event/victorian-christmas-at-the-foundry-2",
+      "sortMinutes": 1440
     }
   ]
 }
