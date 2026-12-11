@@ -45,6 +45,16 @@ To refresh only the saved events, without a full build:
 npm run events:build
 ```
 
+## Daily refresh on GitHub
+
+`.github/workflows/daily-events.yml` runs every morning at 14:00 UTC, which is
+about 6 in the morning in Colfax in winter and 7 in summer. It fetches the
+calendars, builds the site, and saves the new events back to the repo as a
+commit. It does not deploy anything.
+
+To run it by hand: open the repo on GitHub, go to Actions, open "Daily events",
+and click "Run workflow".
+
 ## How the events work
 
 - At build time: Nevada County, Nevada County Library, Grass Valley Downtown,
