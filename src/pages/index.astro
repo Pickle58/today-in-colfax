@@ -1,0 +1,414 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { getSunTimes, formatTime, formatLongDate, formatDaylight } from '../lib/sun';
+import { EVENT_LINKS } from '../lib/events';
+
+// Rendered once at build time so the page has calm content before the
+// browser script runs. The script recomputes all of it for today.
+const buildDate = new Date();
+const sun = getSunTimes(buildDate);
+const dateLine = formatLongDate(buildDate);
+---
+
+<Layout
+  title="Today in Colfax"
+  description="A calm start page for Colfax, California: the date, sunrise and sunset, local weather, and what is on today."
+>
+  <header class="masthead">
+    <p class="eyebrow">Today in Colfax</p>
+    <h1 class="date-line" id="date-line">{dateLine}</h1>
+    <p class="greeting">Good day, Pickle.</p>
+  </header>
+
+  <main>
+    <section class="card" aria-labelledby="sun-title">
+      <h2 class="section-title" id="sun-title">Sun in Colfax</h2>
+      <div class="sun-grid">
+        <div class="sun-item">
+          <span class="sun-label">Sunrise</span>
+          <span class="sun-value" id="sunrise">{formatTime(sun.sunrise)}</span>
+        </div>
+        <div class="sun-item">
+          <span class="sun-label">Sunset</span>
+          <span class="sun-value" id="sunset">{formatTime(sun.sunset)}</span>
+        </div>
+        <div class="sun-item">
+          <span class="sun-label">Daylight</span>
+          <span class="sun-value" id="daylight">{formatDaylight(sun.daylightMinutes)}</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="weather-title">
+      <h2 class="section-title" id="weather-title">Weather</h2>
+      <div id="weather-current" class="now" aria-live="polite">
+        <p class="fallback">Loading weather…</p>
+      </div>
+      <p class="details" id="weather-details"></p>
+      <div class="forecast" id="forecast"></div>
+      <div class="nearby" id="nearby" hidden></div>
+      <p class="stamp" id="weather-stamp"></p>
+    </section>
+
+    <section class="card" aria-labelledby="events-title">
+      <h2 class="section-title" id="events-title">Three things on today</h2>
+      <div id="events-body" aria-live="polite">
+        <p class="fallback">Looking for events today…</p>
+      </div>
+      <p class="stamp" id="events-stamp"></p>
+    </section>
+  </main>
+
+  <noscript>
+    <p class="noscript">
+      Live weather and today's events need JavaScript. Local calendars to check:
+      {EVENT_LINKS.slice(0, 4).map((link, index) => (
+        <>
+          {index > 0 ? ' · ' : ' '}
+          <a href={link.url}>{link.label}</a>
+        </>
+      ))}
+    </p>
+  </noscript>
+
+  <footer class="foot">
+    <p>
+      Weather from <a href="https://open-meteo.com/" rel="noopener noreferrer">Open-Meteo</a>.
+      Sunrise and sunset are computed for Colfax from its latitude and longitude.
+    </p>
+    <p>
+      Times are Pacific time. Events come from public local calendars, with no key and no account.
+      The county and library calendars are read when the page is built. The Colfax calendar is read on
+      every visit. Some town calendars block browsers, so the page may show the calendar links instead.
+    </p>
+  </footer>
+</Layout>
+
+<script>
+  import { dayKey, formatDaylight, formatLongDate, formatTime, getSunTimes } from '../lib/sun';
+  import {
+    conditions,
+    dayName,
+    fetchNearby,
+    fetchWeather,
+    type WeatherSnapshot,
+  } from '../lib/weather';
+  import {
+    EVENT_LINKS,
+    combineEvents,
+    fetchTodaysEvents,
+    snapshotEvents,
+    type EventsSnapshot,
+    type LocalEvent,
+  } from '../lib/events';
+  import eventsSnapshot from '../data/events-snapshot.json';
+
+  function el<T extends HTMLElement>(id: string): T | null {
+    return document.getElementById(id) as T | null;
+  }
+
+  function setText(id: string, text: string): void {
+    const node = el(id);
+    if (node) node.textContent = text;
+  }
+
+  const now = new Date();
+  const today = dayKey(now);
+
+  /* ---------- date and sun ---------- */
+
+  function paintDate(date: Date): void {
+    setText('date-line', formatLongDate(date));
+  }
+
+  function paintSun(date: Date): void {
+    const sun = getSunTimes(date);
+    setText('sunrise', formatTime(sun.sunrise));
+    setText('sunset', formatTime(sun.sunset));
+    setText('daylight', formatDaylight(sun.daylightMinutes));
+  }
+
+  paintDate(now);
+  paintSun(now);
+
+  /* ---------- weather ---------- */
+
+  /** "06:42" from the API's local time stamp to "6:42 am". */
+  function stampTime(localIso: string): string {
+    const clock = localIso.split('T')[1] ?? '';
+    const [hourText, minuteText] = clock.split(':');
+    const hour = Number(hourText);
+    if (!Number.isFinite(hour)) return '';
+    const hour12 = hour % 12 === 0 ? 12 : hour % 12;
+    return `${hour12}:${(minuteText ?? '00').slice(0, 2)} ${hour < 12 ? 'am' : 'pm'}`;
+  }
+
+  function paintCurrent(snapshot: WeatherSnapshot): void {
+    const box = el('weather-current');
+    const details = el('weather-details');
+    if (!box) return;
+
+    const { current, daily } = snapshot;
+    const sky = conditions(current.code, current.isDay);
+
+    box.textContent = '';
+    box.className = 'now';
+
+    const icon = document.createElement('span');
+    icon.className = 'now-icon';
+    icon.textContent = sky.icon;
+    icon.setAttribute('aria-hidden', 'true');
+
+    const text = document.createElement('div');
+    text.className = 'now-text';
+
+    const temp = document.createElement('span');
+    temp.className = 'temp';
+    temp.textContent = `${current.temperature}°F`;
+
+    const label = document.createElement('span');
+    label.className = 'now-conditions';
+    label.textContent = sky.label;
+
+    text.append(temp, label);
+    box.append(icon, text);
+
+    if (!details) return;
+    const bits = [
+      `Feels like ${current.feelsLike}°`,
+      `Wind ${current.windMph} mph`,
+      `Humidity ${current.humidity}%`,
+    ];
+    const todayRow = daily[0];
+    if (todayRow) bits.push(`Today ${todayRow.high}°/${todayRow.low}°`);
+    details.textContent = bits.join(' · ');
+  }
+
+  function paintForecast(snapshot: WeatherSnapshot): void {
+    const box = el('forecast');
+    if (!box) return;
+
+    box.textContent = '';
+    for (const day of snapshot.daily.slice(1, 4)) {
+      const sky = conditions(day.code, true);
+
+      const row = document.createElement('div');
+      row.className = 'forecast-row';
+
+      const name = document.createElement('span');
+      name.className = 'forecast-day';
+      name.textContent = dayName(day.date, today);
+
+      const icon = document.createElement('span');
+      icon.className = 'forecast-icon';
+      icon.textContent = sky.icon;
+      icon.setAttribute('aria-hidden', 'true');
+
+      const label = document.createElement('span');
+      label.className = 'forecast-label';
+      label.textContent = sky.label;
+
+      const right = document.createElement('span');
+      right.className = 'forecast-right';
+
+      const range = document.createElement('span');
+      range.className = 'forecast-range';
+      range.textContent = `${day.high}° / ${day.low}°`;
+
+      const rain = document.createElement('span');
+      rain.className = 'forecast-rain';
+      rain.textContent = `${day.rainChance}% rain`;
+      rain.title = `${day.rainChance}% chance of rain`;
+
+      right.append(range, rain);
+      row.append(name, icon, label, right);
+      box.append(row);
+    }
+  }
+
+  async function paintNearby(): Promise<void> {
+    const box = el('nearby');
+    if (!box) return;
+
+    const places = await fetchNearby();
+    if (!places.length) {
+      box.hidden = true;
+      return;
+    }
+
+    box.textContent = '';
+    for (const place of places) {
+      const line = document.createElement('p');
+      line.className = 'nearby-line';
+
+      const name = document.createElement('span');
+      name.className = 'nearby-place';
+      name.textContent = place.place.name;
+
+      const rest = document.createElement('span');
+      const sky = conditions(place.current.code, place.current.isDay);
+      rest.textContent = `${place.current.temperature}° · ${sky.label}`;
+
+      line.append(name, document.createTextNode(' '), rest);
+      box.append(line);
+    }
+    box.hidden = false;
+  }
+
+  async function loadWeather(): Promise<void> {
+    const box = el('weather-current');
+    try {
+      const snapshot = await fetchWeather();
+      paintCurrent(snapshot);
+      paintForecast(snapshot);
+      setText(
+        'weather-stamp',
+        `Weather updated ${stampTime(snapshot.current.time)} · Open-Meteo`,
+      );
+    } catch {
+      if (box) {
+        box.textContent = '';
+        const message = document.createElement('p');
+        message.className = 'fallback';
+        message.textContent =
+          'Could not reach the weather service just now. Check the connection, then reload.';
+        box.append(message);
+      }
+      setText('weather-stamp', 'Weather not updated.');
+    }
+
+    await paintNearby().catch(() => {
+      const nearby = el('nearby');
+      if (nearby) nearby.hidden = true;
+    });
+  }
+
+  /* ---------- events ---------- */
+
+  function eventItem(event: LocalEvent): HTMLLIElement {
+    const item = document.createElement('li');
+    item.className = 'event';
+
+    const name = document.createElement('h3');
+    name.className = 'event-name';
+    if (event.url) {
+      const link = document.createElement('a');
+      link.href = event.url;
+      link.textContent = event.title;
+      link.rel = 'noopener noreferrer';
+      link.target = '_blank';
+      name.append(link);
+    } else {
+      name.textContent = event.title;
+    }
+
+    const meta = document.createElement('p');
+    meta.className = 'event-meta';
+
+    const town = document.createElement('span');
+    town.className = 'town';
+    town.textContent = event.town;
+
+    const time = document.createElement('span');
+    time.className = 'event-time';
+    time.textContent = event.timeLabel;
+
+    meta.append(town, time);
+    item.append(name, meta);
+
+    if (event.note) {
+      const note = document.createElement('p');
+      note.className = 'event-note';
+      note.textContent = event.note;
+      item.append(note);
+    }
+
+    return item;
+  }
+
+  function paintEventFallback(container: HTMLElement): void {
+    container.textContent = '';
+
+    const message = document.createElement('p');
+    message.className = 'fallback';
+    message.textContent = 'No events found for today — here are local calendars to check.';
+
+    const list = document.createElement('ul');
+    list.className = 'fallback-links';
+
+    for (const link of EVENT_LINKS) {
+      const item = document.createElement('li');
+      const anchor = document.createElement('a');
+      anchor.href = link.url;
+      anchor.textContent = link.label;
+      anchor.rel = 'noopener noreferrer';
+      item.append(anchor);
+      list.append(item);
+    }
+
+    container.append(message, list);
+  }
+
+  /** "Dec 10" for a YYYY-MM-DD day. */
+  function shortDay(day: string): string {
+    const [year, month, date] = day.split('-').map(Number);
+    return new Intl.DateTimeFormat('en-US', {
+      month: 'short',
+      day: 'numeric',
+      timeZone: 'UTC',
+    }).format(new Date(Date.UTC(year, month - 1, date)));
+  }
+
+  function savedStamp(savedCount: number): string {
+    if (savedCount > 0) {
+      return 'County and library calendars from this build, plus the live Colfax calendar.';
+    }
+    if (eventsSnapshot.day && eventsSnapshot.day !== today) {
+      return `Live Colfax calendar. This build is for ${shortDay(eventsSnapshot.day)}.`;
+    }
+    return 'Live Colfax calendar.';
+  }
+
+  async function loadEvents(): Promise<void> {
+    const container = el('events-body');
+    if (!container) return;
+
+    // Events saved by the build. They are used only when the build is for today.
+    const saved = snapshotEvents(eventsSnapshot as EventsSnapshot, today);
+
+    let live: LocalEvent[] = [];
+    let failedSources = 0;
+    try {
+      const result = await fetchTodaysEvents(today);
+      live = result.events;
+      failedSources = result.failedSources.length;
+    } catch {
+      failedSources = 1;
+    }
+
+    const events = combineEvents(saved, live).slice(0, 3);
+
+    if (events.length > 0) {
+      container.textContent = '';
+      const list = document.createElement('ul');
+      list.className = 'events';
+      for (const event of events) list.append(eventItem(event));
+      container.append(list);
+      setText('events-stamp', savedStamp(saved.length));
+      return;
+    }
+
+    paintEventFallback(container);
+    setText(
+      'events-stamp',
+      eventsSnapshot.day && eventsSnapshot.day !== today
+        ? `This build is for ${shortDay(eventsSnapshot.day)}. The links above always work.`
+        : failedSources > 0
+          ? 'Some calendars block browser access. The links above always work.'
+          : 'The calendars checked have nothing listed for today.',
+    );
+  }
+
+  void loadWeather();
+  void loadEvents();
+</script>

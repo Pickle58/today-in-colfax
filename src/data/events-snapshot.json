@@ -1,0 +1,26 @@
+{
+  "generatedAt": "2026-12-11T22:22:21.793Z",
+  "day": "2026-12-11",
+  "sources": [
+    "Nevada County",
+    "Nevada County Library"
+  ],
+  "events": [
+    {
+      "title": "Storytime",
+      "town": "Nevada City",
+      "timeLabel": "10:00 am – 10:30 am",
+      "note": "Children of all ages (with a favorite adult) have fun with engaging books, songs and activities as they build their early literacy skills.…",
+      "url": "https://nevadacountyca.libcal.com/event/17236690",
+      "sortMinutes": 600
+    },
+    {
+      "title": "Historical Landmarks Commission Meeting",
+      "town": "Nevada City",
+      "timeLabel": "11:00 am",
+      "note": "",
+      "url": null,
+      "sortMinutes": 660
+    }
+  ]
+}
