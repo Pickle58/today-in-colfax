@@ -32,12 +32,18 @@ const TZ = 'America/Los_Angeles';
 const OUT = resolve(dirname(fileURLToPath(import.meta.url)), '../src/data/events-snapshot.json');
 const LIMIT = 12;
 
+const CALENDAR_TIMEOUT_MS = 30_000;
+const RETRY_TIMEOUT_MS = 60_000;
+const RETRY_WAIT_MS = 3_000;
+
 const SOURCES = [
   {
     name: 'Nevada County',
     kind: 'ics',
     url: 'https://nevadacountyca.gov/common/modules/iCalendar/iCalendar.aspx?catID=14&feed=calendar',
     town: 'Nevada City',
+    // Their server is often slow. Try once more, with a longer wait.
+    retry: true,
   },
   {
     name: 'Nevada County Library',
@@ -239,8 +245,9 @@ const CLOSURE = /\b(closed|closure|no school|cancell?ed)\b/i;
 /**
  * A weekly repeat, or a run that lasts more than a day. It is kept, but it
  * sorts after one-time events, so it does not take one of the three places.
+ * "every sat" and "every saturday" both count, and so does "ongoing".
  */
-const ROUTINE = /\b(weekly|each week|every (mon|tue|wed|thu|fri|sat|sun)|story ?time)\b/i;
+const ROUTINE = /\b(weekly|each week|every (mon|tue|wed|thu|fri|sat|sun)(day|sday|nesday|rsday|urday)?|story ?time|ongoing)\b/i;
 
 /** 0 for a one-time event, 1 for a weekly repeat or a long run. */
 function tier(event) {
@@ -419,6 +426,29 @@ function parseIndex(payload, source, today) {
 
 /* ---------- run ---------- */
 
+async function fetchCalendar(url, timeoutMs) {
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(timeoutMs),
+    headers: { accept: 'text/calendar, text/plain;q=0.9' },
+  });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const body = await response.text();
+  if (!body.includes('BEGIN:VCALENDAR')) throw new Error('not a calendar');
+  return body;
+}
+
+/** One calendar feed. A source marked `retry` gets one more try, with a longer wait. */
+async function readCalendar(source) {
+  try {
+    return await fetchCalendar(source.url, CALENDAR_TIMEOUT_MS);
+  } catch (error) {
+    if (!source.retry) throw error;
+    console.warn(`[events] ${source.name}: ${error.message}. One more try in 3 s.`);
+    await new Promise((wait) => setTimeout(wait, RETRY_WAIT_MS));
+    return fetchCalendar(source.url, RETRY_TIMEOUT_MS);
+  }
+}
+
 async function readSource(source, today) {
   if (source.kind === 'index') {
     const response = await fetch(`${source.url}${today}`, {
@@ -429,14 +459,7 @@ async function readSource(source, today) {
     return parseIndex(await response.json(), source, today);
   }
 
-  const response = await fetch(source.url, {
-    signal: AbortSignal.timeout(30_000),
-    headers: { accept: 'text/calendar, text/plain;q=0.9' },
-  });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const body = await response.text();
-  if (!body.includes('BEGIN:VCALENDAR')) throw new Error('not a calendar');
-  return parseIcs(body, source.town);
+  return parseIcs(await readCalendar(source), source.town);
 }
 
 async function main() {

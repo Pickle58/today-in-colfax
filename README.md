@@ -37,7 +37,8 @@ npm run build
 
 The static site goes to `dist/`. The build first runs `scripts/fetch-events.mjs`,
 which saves that day's events from the county, library and Grass Valley
-calendars into `src/data/events-snapshot.json`.
+calendars into `src/data/events-snapshot.json`. That file is not in git: the
+build creates it, and the page also builds when it is missing.
 
 To refresh only the saved events, without a full build:
 
@@ -83,6 +84,6 @@ src/styles/global.css     all styling, light and dark
 src/lib/sun.ts            sunrise and sunset, always in Colfax time
 src/lib/weather.ts        Open-Meteo weather and forecast
 src/lib/events.ts         event parsing, live Colfax fetch, fallback links
-src/data/events-snapshot.json   events saved by the last build
+src/data/events-snapshot.json   events saved by the last build (not in git)
 scripts/fetch-events.mjs  build-time event fetch
 ```

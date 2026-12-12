@@ -42,9 +42,20 @@ function runNode(args) {
   });
 }
 
+/** Add lines to the log, and keep the log short. */
+async function addToLog(lines) {
+  const before = existsSync(LOG_FILE) ? await readFile(LOG_FILE, 'utf8') : '';
+  const kept = `${before}${lines.join('\n')}\n`.split('\n').slice(-KEEP_LINES).join('\n');
+  await mkdir(dirname(LOG_FILE), { recursive: true });
+  await writeFile(LOG_FILE, kept, 'utf8');
+}
+
 async function main() {
   if (!existsSync(ASTRO)) {
-    console.error('Astro is not installed. Run `npm install` first, then try again.');
+    // The task that starts this file cannot show a message, so write it down.
+    const message = 'Astro is not installed. Run `npm install` in the project folder, then try again.';
+    console.error(message);
+    await addToLog([`--- ${stamp()} ---`, message, '--- build failed ---']);
     process.exitCode = 1;
     return;
   }
@@ -61,11 +72,7 @@ async function main() {
   const build = await runNode([ASTRO, 'build']);
   log.push(build.text, `--- ${build.code === 0 ? 'done' : 'build failed'} ${stamp()} ---`);
 
-  // Keep the log short. The last 400 lines are plenty for a daily build.
-  const before = existsSync(LOG_FILE) ? await readFile(LOG_FILE, 'utf8') : '';
-  const kept = `${before}${log.join('\n')}\n`.split('\n').slice(-KEEP_LINES).join('\n');
-  await mkdir(dirname(LOG_FILE), { recursive: true });
-  await writeFile(LOG_FILE, kept, 'utf8');
+  await addToLog(log);
 
   if (build.code !== 0) {
     console.error(`Build failed. Log: ${LOG_FILE}`);

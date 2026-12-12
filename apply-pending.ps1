@@ -1,0 +1,1 @@
+powershell -ExecutionPolicy Bypass -File apply-pending.ps1
