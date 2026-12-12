@@ -52,6 +52,14 @@ export type EventsSnapshot = {
   events: SnapshotEvent[];
 };
 
+/** An empty snapshot, used when the build has not written one yet. */
+export const EMPTY_SNAPSHOT: EventsSnapshot = {
+  generatedAt: null,
+  day: null,
+  sources: [],
+  events: [],
+};
+
 /** Calendars James can check by hand. Always shown when no event is found. */
 export const EVENT_LINKS: EventLink[] = [
   { label: 'Historic Colfax events', url: 'https://historiccolfax.com/events/' },

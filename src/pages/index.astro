@@ -95,6 +95,7 @@ const dateLine = formatLongDate(buildDate);
     type WeatherSnapshot,
   } from '../lib/weather';
   import {
+    EMPTY_SNAPSHOT,
     EVENT_LINKS,
     combineEvents,
     fetchTodaysEvents,
@@ -102,7 +103,16 @@ const dateLine = formatLongDate(buildDate);
     type EventsSnapshot,
     type LocalEvent,
   } from '../lib/events';
-  import eventsSnapshot from '../data/events-snapshot.json';
+
+  // scripts/fetch-events.mjs writes this file at build time. It is not in git,
+  // so a fresh clone has no file yet. Read it when it is there, and use an
+  // empty one when it is not.
+  const snapshotFiles = import.meta.glob<{ default: EventsSnapshot }>(
+    '../data/events-snapshot.json',
+    { eager: true },
+  );
+  const eventsSnapshot =
+    snapshotFiles['../data/events-snapshot.json']?.default ?? EMPTY_SNAPSHOT;
 
   function el<T extends HTMLElement>(id: string): T | null {
     return document.getElementById(id) as T | null;
