@@ -1,29 +1,12 @@
 {
-  "generatedAt": "2026-12-11T22:53:56.843Z",
+  "generatedAt": "2026-12-12T03:51:07.827Z",
   "day": "2026-12-11",
   "sources": [
-    "Nevada County",
     "Nevada County Library",
     "Grass Valley Downtown",
     "Miners Foundry and Center for the Arts"
   ],
   "events": [
-    {
-      "title": "Storytime",
-      "town": "Nevada City",
-      "timeLabel": "10:00 am – 10:30 am",
-      "note": "Children of all ages (with a favorite adult) have fun with engaging books, songs and activities as they build their early literacy skills.…",
-      "url": "https://nevadacountyca.libcal.com/event/17236690",
-      "sortMinutes": 600
-    },
-    {
-      "title": "Historical Landmarks Commission Meeting",
-      "town": "Nevada City",
-      "timeLabel": "11:00 am",
-      "note": "",
-      "url": null,
-      "sortMinutes": 660
-    },
     {
       "title": "Poetry Open Mic",
       "town": "Grass Valley",
@@ -39,6 +22,14 @@
       "note": "A cherished tradition that brings our community together with warmth, light, and holiday cheer. Step into a winter wonderland in historic…",
       "url": "https://downtowngrassvalley.com/gvda-events/58th-annual-cornish-christmas-2026/",
       "sortMinutes": 1080
+    },
+    {
+      "title": "Storytime",
+      "town": "Nevada City",
+      "timeLabel": "10:00 am – 10:30 am",
+      "note": "Children of all ages (with a favorite adult) have fun with engaging books, songs and activities as they build their early literacy skills.…",
+      "url": "https://nevadacountyca.libcal.com/event/17236690",
+      "sortMinutes": 600
     },
     {
       "title": "Victorian Christmas at the Foundry!",

@@ -1,0 +1,480 @@
+#!/usr/bin/env node
+/**
+ * Fetch local calendars at build time.
+ *
+ * Sources:
+ *  - Nevada County main calendar (iCalendar)
+ *  - Nevada County Library, all branches (iCalendar)
+ *  - Grass Valley Downtown Association (iCalendar, hosted by Trumba)
+ *  - Miners Foundry and the Center for the Arts, taken from the public
+ *    county events index at techporch.org and filtered to those venues.
+ *    Their own sites block a build server (Cloudflare) or send an empty
+ *    page, so the index is the only way to read them.
+ *
+ * The script keeps the events for the build day in Colfax time and writes
+ * src/data/events-snapshot.json. The page shows them while the build is still
+ * for "today", and falls back to the live Colfax calendar and the calendar
+ * links when the page gets old.
+ *
+ * A network problem never fails the build. If no calendar can be read at all,
+ * the previous snapshot is kept so today's events are not erased by a blip.
+ * The town rules match src/lib/events.ts.
+ */
+
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const TZ = 'America/Los_Angeles';
+const OUT = resolve(dirname(fileURLToPath(import.meta.url)), '../src/data/events-snapshot.json');
+const LIMIT = 12;
+
+const SOURCES = [
+  {
+    name: 'Nevada County',
+    kind: 'ics',
+    url: 'https://nevadacountyca.gov/common/modules/iCalendar/iCalendar.aspx?catID=14&feed=calendar',
+    town: 'Nevada City',
+  },
+  {
+    name: 'Nevada County Library',
+    kind: 'ics',
+    url: 'https://nevadacountyca.libcal.com/ical_subscribe.php?src=p&cid=20247',
+    town: '',
+  },
+  {
+    name: 'Grass Valley Downtown',
+    kind: 'ics',
+    url: 'https://www.trumba.com/calendars/gvda.ics',
+    town: 'Grass Valley',
+  },
+  {
+    name: 'Miners Foundry and Center for the Arts',
+    kind: 'index',
+    url: 'https://techporch.org/api/events?from=',
+    town: 'Grass Valley',
+    hosts: [
+      { host: 'minersfoundry.org', town: 'Nevada City' },
+      { host: 'thecentergv.org', town: 'Grass Valley' },
+    ],
+  },
+];
+
+/* ---------- dates in Colfax time ---------- */
+
+const pad = (value) => String(value).padStart(2, '0');
+
+function pacificParts(date) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: TZ,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date);
+  const get = (type) => Number(parts.find((part) => part.type === type)?.value ?? 0);
+  return {
+    dayKey: `${get('year')}-${pad(get('month'))}-${pad(get('day'))}`,
+    minutes: get('hour') * 60 + get('minute'),
+  };
+}
+
+function clockLabel(minutes) {
+  const total = ((minutes % 1440) + 1440) % 1440;
+  const hour24 = Math.floor(total / 60);
+  const minute = total % 60;
+  const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+  return `${hour12}:${pad(minute)} ${hour24 < 12 ? 'am' : 'pm'}`;
+}
+
+function timeRange(start, end, allDay) {
+  if (allDay) return 'All day';
+  if (end !== null && end > start && end - start <= 12 * 60) {
+    return `${clockLabel(start)} – ${clockLabel(end)}`;
+  }
+  return clockLabel(start);
+}
+
+/** "Dec 19" for a YYYY-MM-DD day. */
+function shortDate(dayKey) {
+  const [year, month, day] = dayKey.split('-').map(Number);
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(year, month - 1, day)));
+}
+
+/** Move a YYYY-MM-DD day by a number of days. */
+function addDays(dayKey, days) {
+  const [year, month, day] = dayKey.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day + days));
+  return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
+}
+
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * A date or a date-time from the events index, read in Colfax time.
+ * A date on its own is a Colfax day, not UTC midnight.
+ */
+function pacificDay(value) {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  if (DATE_ONLY.test(value.trim())) {
+    return { dayKey: value.trim(), minutes: 0 };
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return pacificParts(date);
+}
+
+/* ---------- text ---------- */
+
+function decodeEntities(text) {
+  return text
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#0?39;|&apos;/gi, "'")
+    .replace(/&#(\d+);/g, (_match, code) => String.fromCodePoint(Number(code)));
+}
+
+function plainText(html) {
+  if (typeof html !== 'string') return '';
+  return decodeEntities(html.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, ' '))
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function shorten(text, limit = 140) {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (clean.length <= limit) return clean;
+  const cut = clean.slice(0, limit);
+  const lastSpace = cut.lastIndexOf(' ');
+  return `${cut.slice(0, lastSpace > 60 ? lastSpace : limit).trim()}…`;
+}
+
+/**
+ * Trumba puts "Category: ... <br> Price: ... <br><br>" fields before the real
+ * text. Drop that block so the line starts with the description.
+ */
+function stripLeadingFields(html) {
+  const split = html.match(/<br\s*\/?>\s*<br\s*\/?>/i);
+  if (!split || split.index === undefined) return html;
+  const head = html.slice(0, split.index);
+  if (!/(Category|City \/ Town \/ Region|Price|Age range|Online Location|Link)\s*:/i.test(head)) {
+    return html;
+  }
+  return html.slice(split.index + split[0].length);
+}
+
+function cleanNote(text, title) {
+  const withoutLinks = plainText(stripLeadingFields(text))
+    .replace(/https?:\/\/\S+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  let body = withoutLinks;
+  if (body.toLowerCase().startsWith(title.toLowerCase())) {
+    body = body.slice(title.length).replace(/^[\s:–—.-]+/, '');
+  }
+  if (body.length < 20) return '';
+  return shorten(body);
+}
+
+/* ---------- towns ---------- */
+
+const NEARBY =
+  /colfax|grass valley|nevada city|penn valley|alta sierra|rough and ready|chicago park|meadow vista|auburn|north san juan|dutch flat|weimar/i;
+const FAR_AWAY =
+  /truckee|tahoe|donner|soda springs|olympic valley|kingvale|sierra city|downieville|cisco grove|emigrant gap|norden/i;
+
+/** Library branch names that do not carry the town in their text. */
+const BRANCHES = [
+  [/madelyn helling/i, 'Nevada City'],
+  [/grass valley library/i, 'Grass Valley'],
+  [/penn valley/i, 'Penn Valley'],
+  [/bear river/i, 'South County'],
+];
+
+function detectTown(text, fallback = '') {
+  for (const [pattern, town] of BRANCHES) {
+    if (pattern.test(text)) return town;
+  }
+  if (/grass valley/i.test(text)) return 'Grass Valley';
+  if (/nevada city/i.test(text)) return 'Nevada City';
+  if (/colfax/i.test(text)) return 'Colfax';
+  if (/penn valley/i.test(text)) return 'Penn Valley';
+  if (/alta sierra/i.test(text)) return 'Alta Sierra';
+  if (/rough and ready/i.test(text)) return 'Rough and Ready';
+  if (/chicago park/i.test(text)) return 'Chicago Park';
+  if (/meadow vista/i.test(text)) return 'Meadow Vista';
+  if (/north san juan/i.test(text)) return 'North San Juan';
+  if (/dutch flat/i.test(text)) return 'Dutch Flat';
+  if (/weimar/i.test(text)) return 'Weimar';
+  if (/auburn/i.test(text)) return 'Auburn';
+  return fallback;
+}
+
+function isLocalPlace(place) {
+  if (!place.trim()) return true;
+  if (NEARBY.test(place)) return true;
+  return !FAR_AWAY.test(place);
+}
+
+/* ---------- iCalendar ---------- */
+
+function unescapeIcs(value) {
+  return value
+    .replace(/\\n/gi, ' ')
+    .replace(/\\,/g, ',')
+    .replace(/\\;/g, ';')
+    .replace(/\\\\/g, '\\')
+    .trim();
+}
+
+function parseIcsDate(rawValue, params) {
+  const value = rawValue.trim();
+  if (!value) return null;
+
+  const dateOnly = /VALUE=DATE(?!-TIME)/i.test(params) || /^\d{8}$/.test(value);
+  const dayMatch = value.match(/^(\d{4})(\d{2})(\d{2})$/);
+  if (dateOnly && dayMatch) {
+    return {
+      dayKey: `${dayMatch[1]}-${dayMatch[2]}-${dayMatch[3]}`,
+      minutes: 0,
+      allDay: true,
+    };
+  }
+
+  const dateTime = value.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})?(Z)?$/);
+  if (!dateTime) return null;
+  const [, year, month, day, hour, minute, , utc] = dateTime;
+
+  if (utc === 'Z') {
+    const date = new Date(
+      Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute)),
+    );
+    const parts = pacificParts(date);
+    return { dayKey: parts.dayKey, minutes: parts.minutes, allDay: false };
+  }
+
+  return {
+    dayKey: `${year}-${month}-${day}`,
+    minutes: Number(hour) * 60 + Number(minute),
+    allDay: false,
+  };
+}
+
+function parseIcs(text, sourceTown) {
+  const events = [];
+  let fields = null;
+  let inAlarm = false;
+
+  for (const line of text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/)) {
+    if (line.startsWith('BEGIN:VEVENT')) {
+      fields = {};
+      continue;
+    }
+
+    // A reminder inside an event has its own SUMMARY and DESCRIPTION.
+    // Skip it, or it would overwrite the event's own text.
+    if (line.startsWith('BEGIN:VALARM')) {
+      inAlarm = true;
+      continue;
+    }
+    if (line.startsWith('END:VALARM')) {
+      inAlarm = false;
+      continue;
+    }
+    if (inAlarm) continue;
+
+    if (line.startsWith('END:VEVENT')) {
+      const current = fields;
+      fields = null;
+      if (!current) continue;
+
+      const start = parseIcsDate(current.DTSTART ?? '', current['DTSTART@'] ?? '');
+      const end = parseIcsDate(current.DTEND ?? '', current['DTEND@'] ?? '');
+      if (!start) continue;
+
+      const title = unescapeIcs(current.SUMMARY ?? '');
+      if (!title) continue;
+
+      const location = unescapeIcs(current.LOCATION ?? '');
+      const description = unescapeIcs(current.DESCRIPTION ?? '');
+      const url = unescapeIcs(current.URL ?? '');
+      const linkInText = description.match(/Link:\s*(https?:\/\/[^\s<]+)/i)?.[1] ?? '';
+      const place = location || description;
+      const eventUrl = /EID=|\/event\//i.test(url) ? url : linkInText;
+
+      events.push({
+        title: title.replace(/\s+/g, ' '),
+        town: detectTown(location || description, sourceTown),
+        timeLabel: timeRange(
+          start.minutes,
+          end && end.dayKey === start.dayKey ? end.minutes : null,
+          start.allDay,
+        ),
+        note: cleanNote(description, title),
+        url: /^https?:\/\//.test(eventUrl) ? eventUrl : null,
+        dayKey: start.dayKey,
+        sortMinutes: start.allDay ? 24 * 60 : start.minutes,
+        place,
+      });
+      continue;
+    }
+
+    if (!fields) continue;
+    const colon = line.indexOf(':');
+    if (colon < 0) continue;
+    const rawName = line.slice(0, colon);
+    const name = rawName.split(';')[0].toUpperCase();
+    fields[name] = line.slice(colon + 1);
+    fields[`${name}@`] = rawName;
+  }
+
+  return events;
+}
+
+/* ---------- county events index (Miners Foundry, Center for the Arts) ---------- */
+
+function parseIndex(payload, source, today) {
+  if (!payload || !Array.isArray(payload.events)) throw new Error('no event list');
+
+  const events = [];
+  for (const item of payload.events) {
+    if (!item || item.day !== today) continue;
+
+    const host = String(item.sourceHost ?? '');
+    const match = (source.hosts ?? []).find((entry) => host.includes(entry.host));
+    if (!match) continue;
+
+    const title = String(item.title ?? '').trim();
+    if (!title) continue;
+
+    // Judge the place by the venue only: a summary may mention Tahoe in passing.
+    const venue = String(item.venueName ?? '').trim();
+    if (!isLocalPlace(venue)) continue;
+
+    const start = pacificDay(item.startIso);
+    const end = pacificDay(item.endIso);
+    const endIsDateOnly = typeof item.endIso === 'string' && DATE_ONLY.test(item.endIso.trim());
+
+    const ongoing = Boolean(item.ongoing);
+    const allDay = Boolean(item.allDay) || ongoing;
+    let timeLabel = 'All day';
+    if (ongoing && end) {
+      // A plain end date marks the first day after the run, so step back one.
+      const lastDay = endIsDateOnly ? addDays(end.dayKey, -1) : end.dayKey;
+      timeLabel = `Through ${shortDate(lastDay)}`;
+    } else if (!allDay && start) {
+      timeLabel = timeRange(
+        start.minutes,
+        end && end.dayKey === start.dayKey ? end.minutes : null,
+        false,
+      );
+    }
+
+    events.push({
+      title: title.replace(/\s+/g, ' '),
+      town: detectTown(venue, match.town),
+      timeLabel,
+      note: cleanNote(String(item.summary ?? ''), title),
+      url: typeof item.url === 'string' && /^https?:/.test(item.url) ? item.url : null,
+      dayKey: today,
+      sortMinutes: allDay || !start ? 24 * 60 : start.minutes,
+      place: venue,
+    });
+  }
+
+  return events;
+}
+
+/* ---------- run ---------- */
+
+async function readSource(source, today) {
+  if (source.kind === 'index') {
+    const response = await fetch(`${source.url}${today}`, {
+      signal: AbortSignal.timeout(25_000),
+      headers: { accept: 'application/json' },
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return parseIndex(await response.json(), source, today);
+  }
+
+  const response = await fetch(source.url, {
+    signal: AbortSignal.timeout(30_000),
+    headers: { accept: 'text/calendar, text/plain;q=0.9' },
+  });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const body = await response.text();
+  if (!body.includes('BEGIN:VCALENDAR')) throw new Error('not a calendar');
+  return parseIcs(body, source.town);
+}
+
+async function main() {
+  const today = pacificParts(new Date()).dayKey;
+  const results = await Promise.allSettled(SOURCES.map((source) => readSource(source, today)));
+
+  const found = [];
+  const sources = [];
+  results.forEach((result, index) => {
+    const source = SOURCES[index];
+    if (result.status === 'fulfilled') {
+      sources.push(source.name);
+      found.push(...result.value);
+    } else {
+      console.warn(`[events] ${source.name}: ${result.reason?.message ?? 'failed'}`);
+    }
+  });
+
+  if (sources.length === 0) {
+    console.warn('[events] no calendar could be read; keeping the saved events');
+    return;
+  }
+
+  const seen = new Set();
+  const events = found
+    .filter((event) => event.dayKey === today && isLocalPlace(event.place))
+    .filter((event) => {
+      const key = `${event.title.toLowerCase()}|${event.town.toLowerCase()}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .sort((a, b) => a.sortMinutes - b.sortMinutes)
+    .slice(0, LIMIT)
+    .map(({ title, town, timeLabel, note, url, sortMinutes }) => ({
+      title,
+      town: town || 'Nevada County',
+      timeLabel,
+      note,
+      url,
+      sortMinutes,
+    }));
+
+  const snapshot = {
+    generatedAt: new Date().toISOString(),
+    day: today,
+    sources,
+    events,
+  };
+
+  await mkdir(dirname(OUT), { recursive: true });
+  await writeFile(OUT, `${JSON.stringify(snapshot, null, 2)}\n`, 'utf8');
+  console.log(
+    `[events] ${today}: ${events.length} event(s)` +
+      (sources.length ? ` from ${sources.join(', ')}` : ' (no calendar could be read)'),
+  );
+}
+
+main().catch((error) => {
+  // A real fault, such as a broken parser or a file that cannot be written.
+  // Do not replace good saved events with an empty file.
+  console.error(`[events] fetch failed: ${error?.message ?? error}`);
+  process.exitCode = 1;
+});

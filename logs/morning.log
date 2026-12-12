@@ -1,0 +1,72 @@
+--- 2026-12-11 19:34 refresh and build ---
+[events] Nevada County: The operation was aborted due to timeout
+[events] 2026-12-11: 4 event(s) from Nevada County Library, Grass Valley Downtown, Miners Foundry and Center for the Arts
+
+[2m19:35:30[22m [34m[types][39m Generated [2m346ms[22m
+[2m19:35:30[22m [34m[build][39m output: [34m"static"[39m
+[2m19:35:30[22m [34m[build][39m mode: [34m"static"[39m
+[2m19:35:30[22m [34m[build][39m directory: [34mC:\Users\jpilk\Documents\Projects\today-in-colfax\dist\[39m
+[2m19:35:30[22m [34m[build][39m Collecting build info...
+[2m19:35:30[22m [34m[build][39m [32m✓ Completed in 392ms.[39m
+[2m19:35:30[22m [34m[build][39m Building static entrypoints...
+[2m19:35:30[22m [34m[vite][39m [32m✓ built in 384ms[39m
+[2m19:35:31[22m [34m[vite][39m [32m✓ built in 24ms[39m
+[2m19:35:31[22m [34m[build][39m Rearranging server assets...
+
+[42m[30m generating static routes [39m[49m
+[2m19:35:31[22m   [34m├─[39m [2m/index.html[22m [2m(+12ms)[22m 
+[2m19:35:31[22m [32m✓ Completed in 25ms.
+[39m
+[2m19:35:31[22m [34m[build][39m [32m✓ Completed in 485ms.[39m
+[2m19:35:31[22m [34m[build][39m 1 page(s) built in [1m880ms[22m
+[2m19:35:31[22m [34m[build][39m [1mComplete![22m
+
+--- done 2026-12-11 19:35 ---
+--- 2026-12-11 19:47 refresh and build ---
+[events] Nevada County: The operation was aborted due to timeout
+[events] 2026-12-11: 4 event(s) from Nevada County Library, Grass Valley Downtown, Miners Foundry and Center for the Arts
+
+[2m19:47:41[22m [34m[types][39m Generated [2m62ms[22m
+[2m19:47:41[22m [34m[build][39m output: [34m"static"[39m
+[2m19:47:41[22m [34m[build][39m mode: [34m"static"[39m
+[2m19:47:41[22m [34m[build][39m directory: [34mC:\Users\jpilk\Documents\Projects\today-in-colfax\dist\[39m
+[2m19:47:41[22m [34m[build][39m Collecting build info...
+[2m19:47:41[22m [34m[build][39m [32m✓ Completed in 101ms.[39m
+[2m19:47:41[22m [34m[build][39m Building static entrypoints...
+[2m19:47:41[22m [34m[vite][39m [32m✓ built in 163ms[39m
+[2m19:47:41[22m [34m[vite][39m [32m✓ built in 25ms[39m
+[2m19:47:41[22m [34m[build][39m Rearranging server assets...
+
+[42m[30m generating static routes [39m[49m
+[2m19:47:41[22m   [34m├─[39m [2m/index.html[22m [2m(+14ms)[22m 
+[2m19:47:41[22m [32m✓ Completed in 27ms.
+[39m
+[2m19:47:41[22m [34m[build][39m [32m✓ Completed in 270ms.[39m
+[2m19:47:41[22m [34m[build][39m 1 page(s) built in [1m373ms[22m
+[2m19:47:41[22m [34m[build][39m [1mComplete![22m
+
+--- done 2026-12-11 19:47 ---
+--- 2026-12-11 19:50 refresh and build ---
+[events] Nevada County: The operation was aborted due to timeout
+[events] 2026-12-11: 4 event(s) from Nevada County Library, Grass Valley Downtown, Miners Foundry and Center for the Arts
+
+[2m19:51:12[22m [34m[types][39m Generated [2m131ms[22m
+[2m19:51:12[22m [34m[build][39m output: [34m"static"[39m
+[2m19:51:12[22m [34m[build][39m mode: [34m"static"[39m
+[2m19:51:12[22m [34m[build][39m directory: [34mC:\Users\jpilk\Documents\Projects\today-in-colfax\dist\[39m
+[2m19:51:12[22m [34m[build][39m Collecting build info...
+[2m19:51:12[22m [34m[build][39m [32m✓ Completed in 171ms.[39m
+[2m19:51:12[22m [34m[build][39m Building static entrypoints...
+[2m19:51:12[22m [34m[vite][39m [32m✓ built in 305ms[39m
+[2m19:51:12[22m [34m[vite][39m [32m✓ built in 41ms[39m
+[2m19:51:12[22m [34m[build][39m Rearranging server assets...
+
+[42m[30m generating static routes [39m[49m
+[2m19:51:12[22m   [34m├─[39m [2m/index.html[22m [2m(+35ms)[22m 
+[2m19:51:12[22m [32m✓ Completed in 70ms.
+[39m
+[2m19:51:12[22m [34m[build][39m [32m✓ Completed in 497ms.[39m
+[2m19:51:12[22m [34m[build][39m 1 page(s) built in [1m671ms[22m
+[2m19:51:12[22m [34m[build][39m [1mComplete![22m
+
+--- done 2026-12-11 19:51 ---
