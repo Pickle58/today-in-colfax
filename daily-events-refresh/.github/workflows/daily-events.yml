@@ -1,0 +1,62 @@
+name: Daily events
+
+# Fetches the local calendars and builds the site every morning in Colfax time,
+# then saves the new events back to the repo. It deploys nothing.
+#
+# You can also run it by hand: Actions -> Daily events -> Run workflow.
+
+on:
+  schedule:
+    # 14:00 UTC. About 6 in the morning in winter, 7 in summer (Pacific time).
+    - cron: '0 14 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Two runs at once would race for the same commit.
+concurrency:
+  group: daily-events
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+        with:
+          # Full history, so a rebase before the push works.
+          fetch-depth: 0
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Fetch today's events
+        run: npm run events:build
+
+      - name: Build the site
+        # The build has its own fetch step. This flag stops a second fetch.
+        run: npm run build --ignore-scripts
+
+      - name: Save the new events
+        run: |
+          if git diff --quiet -- src/data/events-snapshot.json; then
+            echo "No change in the saved events."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/data/events-snapshot.json
+          git commit -m "Refresh saved events for $(date -u +%Y-%m-%d)"
+          # A push from James since checkout would reject the push. Rebase first.
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push
