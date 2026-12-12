@@ -22,6 +22,8 @@ export type LocalEvent = {
   /** Minutes after midnight, for sorting. All-day events sort last. */
   sortMinutes: number;
   townRank: number;
+  /** True for weekly repeats and long runs, which sort after one-time events. */
+  routine: boolean;
 };
 
 export type EventFetchResult = {
@@ -75,6 +77,29 @@ function isLocalPlace(place: string): boolean {
   if (!place.trim()) return true;
   if (NEARBY.test(place)) return true;
   return !FAR_AWAY.test(place);
+}
+
+/**
+ * A title that says a place is shut. These are notices, not things to go to.
+ * Only the title is checked: a note may say "the gate is closed at dusk".
+ */
+const CLOSURE = /\b(closed|closure|no school|cancell?ed)\b/i;
+
+/**
+ * Repeats and long runs. They are real, but they are not the reason to go out
+ * today, so they come after one-time events in the list.
+ */
+const ROUTINE =
+  /\b(every (mon|tues|wednes|thurs|fri|satur|sun)day|weekly|each week|story ?time|ongoing)\b/i;
+
+function isClosure(title: string): boolean {
+  return CLOSURE.test(title);
+}
+
+/** A weekly repeat, or a run that lasts more than a day ("Through Jan 9"). */
+function isRoutine(text: string, timeLabel: string): boolean {
+  if (/^through\b/i.test(timeLabel)) return true;
+  return ROUTINE.test(text);
 }
 
 type RawEvent = {
@@ -230,16 +255,19 @@ export function snapshotEvents(snapshot: EventsSnapshot, today: string): LocalEv
   const events: LocalEvent[] = [];
   for (const saved of snapshot.events) {
     const title = String(saved.title ?? '').trim();
-    if (!title) continue;
+    if (!title || isClosure(title)) continue;
     const town = String(saved.town ?? '').trim() || 'Nevada County';
+    const timeLabel = String(saved.timeLabel ?? '').trim();
+    const note = String(saved.note ?? '').trim();
     events.push({
       title,
       town,
-      timeLabel: String(saved.timeLabel ?? '').trim(),
-      note: String(saved.note ?? '').trim(),
+      timeLabel,
+      note,
       url: saved.url ? String(saved.url) : null,
       sortMinutes: Number.isFinite(saved.sortMinutes) ? Number(saved.sortMinutes) : 24 * 60,
       townRank: townRank(town),
+      routine: isRoutine(`${title} ${note}`, timeLabel),
     });
   }
   return events;
@@ -259,14 +287,20 @@ export function combineEvents(...groups: LocalEvent[][]): LocalEvent[] {
     }
   }
 
-  // Time of day, with all-day events last. The nearer town breaks a tie.
-  all.sort((a, b) => a.sortMinutes - b.sortMinutes || a.townRank - b.townRank);
+  // One-time events first, then the time of day, with all-day events last.
+  // The nearer town breaks a tie.
+  all.sort(
+    (a, b) =>
+      Number(a.routine) - Number(b.routine) ||
+      a.sortMinutes - b.sortMinutes ||
+      a.townRank - b.townRank,
+  );
   return all;
 }
 
 function buildEvent(raw: RawEvent): LocalEvent | null {
   const title = raw.title.replace(/\s+/g, ' ').trim();
-  if (!title) return null;
+  if (!title || isClosure(title)) return null;
   return {
     title,
     town: raw.town || 'Nevada County',
@@ -275,6 +309,7 @@ function buildEvent(raw: RawEvent): LocalEvent | null {
     url: raw.url,
     sortMinutes: raw.sortMinutes,
     townRank: townRank(raw.town),
+    routine: isRoutine(`${title} ${raw.note}`, raw.timeLabel),
   };
 }
 

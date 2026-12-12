@@ -45,18 +45,16 @@ To refresh only the saved events, without a full build:
 npm run events:build
 ```
 
-## Daily check on GitHub
+## Daily refresh on GitHub
 
 `.github/workflows/daily-events.yml` runs every morning at 14:00 UTC, which is
 about 6 in the morning in Colfax in winter and 7 in summer. It fetches the
-calendars and builds the site, to show that both still work. It does not commit,
-push or deploy anything, so branch protection cannot block it.
+calendars, builds the site, and saves the new events back to the repo as a
+commit. It does not deploy anything.
 
-To run it by hand: open the repo on GitHub, go to Actions, open "Daily build",
-and click "Run workflow".
-
-The saved events in the repo change only when you run `npm run build` or
-`npm run events:build` and commit `src/data/events-snapshot.json`.
+To run it by hand: open the repo on GitHub, go to Actions, open "Daily events",
+and click "Run workflow". If you pushed a change since it started, it rebases
+before it pushes its own commit. Only one run happens at a time.
 
 ## How the events work
 

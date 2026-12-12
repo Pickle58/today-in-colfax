@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "astro dev --host",
     "events:build": "node scripts/fetch-events.mjs",
+    "morning": "node scripts/morning.mjs",
     "prebuild": "node scripts/fetch-events.mjs",
     "build": "astro build",
     "preview": "astro preview"

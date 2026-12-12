@@ -16,8 +16,12 @@
  * for "today", and falls back to the live Colfax calendar and the calendar
  * links when the page gets old.
  *
- * A network problem never fails the build: the script writes the snapshot it
- * can and says so. The town rules match src/lib/events.ts.
+ * Closure notices are dropped. Weekly repeats and long runs are kept, but put
+ * after one-time events, so they do not take the three places on the page.
+ *
+ * A network problem never fails the build. If no calendar can be read at all,
+ * the previous snapshot is kept so today's events are not erased by a blip.
+ * The town rules match src/lib/events.ts.
  */
 
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -104,6 +108,29 @@ function shortDate(dayKey) {
     day: 'numeric',
     timeZone: 'UTC',
   }).format(new Date(Date.UTC(year, month - 1, day)));
+}
+
+/** Move a YYYY-MM-DD day by a number of days. */
+function addDays(dayKey, days) {
+  const [year, month, day] = dayKey.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day + days));
+  return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
+}
+
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * A date or a date-time from the events index, read in Colfax time.
+ * A date on its own is a Colfax day, not UTC midnight.
+ */
+function pacificDay(value) {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  if (DATE_ONLY.test(value.trim())) {
+    return { dayKey: value.trim(), minutes: 0 };
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return pacificParts(date);
 }
 
 /* ---------- text ---------- */
@@ -201,6 +228,35 @@ function isLocalPlace(place) {
   return !FAR_AWAY.test(place);
 }
 
+/* ---------- closures and routines ---------- */
+
+/**
+ * A title that says a place is shut. These are notices, not things to go to.
+ * Only the title is checked: a note may say "the gate is closed at dusk".
+ */
+const CLOSURE = /\b(closed|closure|no school|cancell?ed)\b/i;
+
+/**
+ * Repeats and long runs. They are kept, but they sort after one-time events,
+ * so a weekly storytime does not take one of the three places on the page.
+ */
+const ROUTINE =
+  /\b(every (mon|tues|wednes|thurs|fri|satur|sun)day|weekly|each week|story ?time|ongoing)\b/i;
+
+function isClosure(title) {
+  return CLOSURE.test(title);
+}
+
+function isRoutine(text, timeLabel) {
+  if (/^through\b/i.test(timeLabel)) return true;
+  return ROUTINE.test(text);
+}
+
+/** 0 for a one-time event, 1 for a weekly repeat or a long run. */
+function tier(event) {
+  return isRoutine(`${event.title} ${event.note}`, event.timeLabel) ? 1 : 0;
+}
+
 /* ---------- iCalendar ---------- */
 
 function unescapeIcs(value) {
@@ -248,12 +304,25 @@ function parseIcsDate(rawValue, params) {
 function parseIcs(text, sourceTown) {
   const events = [];
   let fields = null;
+  let inAlarm = false;
 
   for (const line of text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/)) {
     if (line.startsWith('BEGIN:VEVENT')) {
       fields = {};
       continue;
     }
+
+    // A reminder inside an event has its own SUMMARY and DESCRIPTION.
+    // Skip it, or it would overwrite the event's own text.
+    if (line.startsWith('BEGIN:VALARM')) {
+      inAlarm = true;
+      continue;
+    }
+    if (line.startsWith('END:VALARM')) {
+      inAlarm = false;
+      continue;
+    }
+    if (inAlarm) continue;
 
     if (line.startsWith('END:VEVENT')) {
       const current = fields;
@@ -323,20 +392,17 @@ function parseIndex(payload, source, today) {
     const venue = String(item.venueName ?? '').trim();
     if (!isLocalPlace(venue)) continue;
 
-    let start = null;
-    let end = null;
-    try {
-      if (item.startIso) start = pacificParts(new Date(item.startIso));
-      if (item.endIso) end = pacificParts(new Date(item.endIso));
-    } catch {
-      start = null;
-    }
+    const start = pacificDay(item.startIso);
+    const end = pacificDay(item.endIso);
+    const endIsDateOnly = typeof item.endIso === 'string' && DATE_ONLY.test(item.endIso.trim());
 
     const ongoing = Boolean(item.ongoing);
     const allDay = Boolean(item.allDay) || ongoing;
     let timeLabel = 'All day';
     if (ongoing && end) {
-      timeLabel = `Through ${shortDate(end.dayKey)}`;
+      // A plain end date marks the first day after the run, so step back one.
+      const lastDay = endIsDateOnly ? addDays(end.dayKey, -1) : end.dayKey;
+      timeLabel = `Through ${shortDate(lastDay)}`;
     } else if (!allDay && start) {
       timeLabel = timeRange(
         start.minutes,
@@ -398,16 +464,22 @@ async function main() {
     }
   });
 
+  if (sources.length === 0) {
+    console.warn('[events] no calendar could be read; keeping the saved events');
+    return;
+  }
+
   const seen = new Set();
   const events = found
     .filter((event) => event.dayKey === today && isLocalPlace(event.place))
+    .filter((event) => !isClosure(event.title))
     .filter((event) => {
       const key = `${event.title.toLowerCase()}|${event.town.toLowerCase()}`;
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
     })
-    .sort((a, b) => a.sortMinutes - b.sortMinutes)
+    .sort((a, b) => tier(a) - tier(b) || a.sortMinutes - b.sortMinutes)
     .slice(0, LIMIT)
     .map(({ title, town, timeLabel, note, url, sortMinutes }) => ({
       title,
@@ -433,20 +505,9 @@ async function main() {
   );
 }
 
-main().catch(async (error) => {
-  console.error(`[events] build fetch failed: ${error?.message ?? error}`);
-  try {
-    await mkdir(dirname(OUT), { recursive: true });
-    await writeFile(
-      OUT,
-      `${JSON.stringify(
-        { generatedAt: new Date().toISOString(), day: pacificParts(new Date()).dayKey, sources: [], events: [] },
-        null,
-        2,
-      )}\n`,
-      'utf8',
-    );
-  } catch {
-    // If the file cannot be written, leave the previous snapshot in place.
-  }
+main().catch((error) => {
+  // A real fault, such as a broken parser or a file that cannot be written.
+  // Do not replace good saved events with an empty file.
+  console.error(`[events] fetch failed: ${error?.message ?? error}`);
+  process.exitCode = 1;
 });
