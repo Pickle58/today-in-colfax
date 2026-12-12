@@ -94,9 +94,10 @@ const CLOSURE = /\b(closed|closure|no school|cancell?ed)\b/i;
 
 /**
  * A weekly repeat. It is real, but it is not the reason to go out today, so it
- * comes after one-time events in the list.
+ * comes after one-time events in the list. "every sat" and "every saturday"
+ * both count, and so does a listing that calls itself ongoing.
  */
-const ROUTINE = /\b(weekly|each week|every (mon|tue|wed|thu|fri|sat|sun)|story ?time)\b/i;
+const ROUTINE = /\b(weekly|each week|every (mon|tue|wed|thu|fri|sat|sun)(day|sday|nesday|rsday|urday)?|story ?time|ongoing)\b/i;
 
 /** A weekly repeat, or a run that lasts more than a day ("Through Jan 9"). */
 function isRoutine(text: string, timeLabel: string): boolean {
