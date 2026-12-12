@@ -42,6 +42,8 @@ export type SnapshotEvent = {
   note: string;
   url: string | null;
   sortMinutes: number;
+  /** True when the build saw a repeat or a long run in the full text. */
+  routine?: boolean;
 };
 
 /** The file written at build time by scripts/fetch-events.mjs. */
@@ -269,7 +271,11 @@ export function snapshotEvents(snapshot: EventsSnapshot, today: string): LocalEv
       url: saved.url ? String(saved.url) : null,
       sortMinutes: Number.isFinite(saved.sortMinutes) ? Number(saved.sortMinutes) : 24 * 60,
       townRank: townRank(town),
-      routine: isRoutine(`${title} ${note}`, timeLabel),
+      // Saved by the build from the full text. Older files have no flag.
+      routine:
+        typeof saved.routine === 'boolean'
+          ? saved.routine || timeLabel.startsWith('Through')
+          : isRoutine(`${title} ${note}`, timeLabel),
     });
   }
   return events;

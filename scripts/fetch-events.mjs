@@ -252,7 +252,15 @@ const ROUTINE = /\b(weekly|each week|every (mon|tue|wed|thu|fri|sat|sun)(day|sda
 /** 0 for a one-time event, 1 for a weekly repeat or a long run. */
 function tier(event) {
   if (event.timeLabel.startsWith('Through')) return 1;
-  return ROUTINE.test(`${event.title} ${event.note}`) ? 1 : 0;
+  return event.routine ? 1 : 0;
+}
+
+/**
+ * True when the full text calls the event a repeat or a long run. This reads
+ * the whole description, before cleanNote cuts it to one line.
+ */
+function saysRoutine(title, text) {
+  return ROUTINE.test(`${title} ${plainText(stripLeadingFields(String(text ?? '')))}`);
 }
 
 /* ---------- iCalendar ---------- */
@@ -350,6 +358,7 @@ function parseIcs(text, sourceTown) {
           start.allDay,
         ),
         note: cleanNote(description, title),
+        routine: saysRoutine(title, description),
         url: /^https?:\/\//.test(eventUrl) ? eventUrl : null,
         dayKey: start.dayKey,
         sortMinutes: start.allDay ? 24 * 60 : start.minutes,
@@ -414,6 +423,7 @@ function parseIndex(payload, source, today) {
       town: detectTown(venue, match.town),
       timeLabel,
       note: cleanNote(String(item.summary ?? ''), title),
+      routine: saysRoutine(title, item.summary),
       url: typeof item.url === 'string' && /^https?:/.test(item.url) ? item.url : null,
       dayKey: today,
       sortMinutes: allDay || !start ? 24 * 60 : start.minutes,
@@ -495,13 +505,14 @@ async function main() {
     })
     .sort((a, b) => tier(a) - tier(b) || a.sortMinutes - b.sortMinutes)
     .slice(0, LIMIT)
-    .map(({ title, town, timeLabel, note, url, sortMinutes }) => ({
+    .map(({ title, town, timeLabel, note, url, sortMinutes, routine }) => ({
       title,
       town: town || 'Nevada County',
       timeLabel,
       note,
       url,
       sortMinutes,
+      routine: Boolean(routine) || timeLabel.startsWith('Through'),
     }));
 
   const snapshot = {

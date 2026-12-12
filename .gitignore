@@ -4,6 +4,9 @@ dist/
 .DS_Store
 logs/
 
+# The one-time helper script, kept in the folder but not in git.
+apply-pending.ps1
+
 # Written by scripts/fetch-events.mjs on every build.
 src/data/events-snapshot.json
 npm-debug.log*
