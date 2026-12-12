@@ -42,6 +42,21 @@ function runNode(args) {
   });
 }
 
+/** Drop the colour codes that node and Astro can add to their output. */
+const plain = (text) => text.replace(/\u001b\[[0-9;]*[A-Za-z]/g, '');
+
+/** One short line for the log when the build works. */
+function buildSummary(text) {
+  const line = plain(text)
+    .split('\n')
+    .map((row) => row.trim())
+    .find((row) => /page\(s\) built in/.test(row));
+  if (!line) return 'Build ok.';
+  // "17:03:04 [build] 1 page(s) built in 353ms" becomes "1 page(s) built in 353ms".
+  const short = line.replace(/^[0-9:.]+\s+/, '').replace(/^\[[a-z]+\]\s*/i, '');
+  return `Build ok: ${short}`;
+}
+
 /** Add lines to the log, and keep the log short. */
 async function addToLog(lines) {
   const before = existsSync(LOG_FILE) ? await readFile(LOG_FILE, 'utf8') : '';
@@ -62,17 +77,20 @@ async function main() {
 
   const log = [`--- ${stamp()} refresh and build ---`];
 
+  // The fetch prints one line when it works. Keep all of it only when it fails.
   const fetch = await runNode([join(ROOT, 'scripts', 'fetch-events.mjs')]);
-  log.push(fetch.text);
+  log.push(plain(fetch.text));
   if (fetch.code !== 0) {
     // Keep going. The build uses the events saved by the last good morning.
     log.push('(the event fetch failed, so the build uses the saved events)');
   }
 
+  // The build prints about 20 lines. Keep all of them only when it fails.
   const build = await runNode([ASTRO, 'build']);
-  log.push(build.text, `--- ${build.code === 0 ? 'done' : 'build failed'} ${stamp()} ---`);
+  log.push(build.code === 0 ? buildSummary(build.text) : plain(build.text));
+  log.push(`--- ${build.code === 0 ? 'done' : 'build failed'} ${stamp()} ---`);
 
-  await addToLog(log);
+  await addToLog(log.map((line) => line.trim()).filter(Boolean));
 
   if (build.code !== 0) {
     console.error(`Build failed. Log: ${LOG_FILE}`);
