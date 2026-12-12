@@ -1,0 +1,46 @@
+--- 2026-12-11 20:14 refresh and build ---
+[events] 2026-12-11: 5 event(s) from Nevada County, Nevada County Library, Grass Valley Downtown, Miners Foundry and Center for the Arts
+
+[2m20:14:20[22m [34m[types][39m Generated [2m63ms[22m
+[2m20:14:20[22m [34m[build][39m output: [34m"static"[39m
+[2m20:14:20[22m [34m[build][39m mode: [34m"static"[39m
+[2m20:14:20[22m [34m[build][39m directory: [34mC:\Users\jpilk\Documents\Projects\today-in-colfax\dist\[39m
+[2m20:14:20[22m [34m[build][39m Collecting build info...
+[2m20:14:20[22m [34m[build][39m [32m✓ Completed in 102ms.[39m
+[2m20:14:20[22m [34m[build][39m Building static entrypoints...
+[2m20:14:20[22m [34m[vite][39m [32m✓ built in 170ms[39m
+[2m20:14:20[22m [34m[vite][39m [32m✓ built in 30ms[39m
+[2m20:14:20[22m [34m[build][39m Rearranging server assets...
+
+[42m[30m generating static routes [39m[49m
+[2m20:14:20[22m   [34m├─[39m [2m/index.html[22m [2m(+15ms)[22m 
+[2m20:14:20[22m [32m✓ Completed in 32ms.
+[39m
+[2m20:14:20[22m [34m[build][39m [32m✓ Completed in 291ms.[39m
+[2m20:14:20[22m [34m[build][39m 1 page(s) built in [1m396ms[22m
+[2m20:14:20[22m [34m[build][39m [1mComplete![22m
+
+--- done 2026-12-11 20:14 ---
+--- 2026-12-12 06:49 refresh and build ---
+[events] 2026-12-12: 5 event(s) from Nevada County, Nevada County Library, Grass Valley Downtown, Miners Foundry and Center for the Arts
+
+[2m06:50:47[22m [34m[types][39m Generated [2m2.83s[22m
+[2m06:50:47[22m [34m[build][39m output: [34m"static"[39m
+[2m06:50:47[22m [34m[build][39m mode: [34m"static"[39m
+[2m06:50:47[22m [34m[build][39m directory: [34mC:\Users\jpilk\Documents\Projects\today-in-colfax\dist\[39m
+[2m06:50:47[22m [34m[build][39m Collecting build info...
+[2m06:50:47[22m [34m[build][39m [32m✓ Completed in 3.11s.[39m
+[2m06:50:47[22m [34m[build][39m Building static entrypoints...
+[2m06:50:56[22m [34m[vite][39m [32m✓ built in 8.81s[39m
+[2m06:50:56[22m [34m[vite][39m [32m✓ built in 338ms[39m
+[2m06:50:56[22m [34m[build][39m Rearranging server assets...
+
+[42m[30m generating static routes [39m[49m
+[2m06:50:56[22m   [34m├─[39m [2m/index.html[22m [2m(+104ms)[22m 
+[2m06:50:56[22m [32m✓ Completed in 197ms.
+[39m
+[2m06:50:56[22m [34m[build][39m [32m✓ Completed in 9.84s.[39m
+[2m06:50:56[22m [34m[build][39m 1 page(s) built in [1m12.96s[22m
+[2m06:50:56[22m [34m[build][39m [1mComplete![22m
+
+--- done 2026-12-12 06:50 ---

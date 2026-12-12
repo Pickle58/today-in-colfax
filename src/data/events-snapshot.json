@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-11T22:53:56.843Z",
-  "day": "2026-12-11",
+  "generatedAt": "2026-12-12T14:50:09.729Z",
+  "day": "2026-12-12",
   "sources": [
     "Nevada County",
     "Nevada County Library",
@@ -9,36 +9,36 @@
   ],
   "events": [
     {
-      "title": "Storytime",
-      "town": "Nevada City",
-      "timeLabel": "10:00 am – 10:30 am",
-      "note": "Children of all ages (with a favorite adult) have fun with engaging books, songs and activities as they build their early literacy skills.…",
-      "url": "https://nevadacountyca.libcal.com/event/17236690",
+      "title": "Literary Yarns",
+      "town": "Grass Valley",
+      "timeLabel": "10:00 am – 12:00 pm",
+      "note": "Join Literary Yarns every Saturday at the Grass Valley library for a casual fiber-arts meetup. Bring a fiber project and settle in for as…",
+      "url": "https://nevadacountyca.libcal.com/event/17841834",
       "sortMinutes": 600
     },
     {
-      "title": "Historical Landmarks Commission Meeting",
+      "title": "Community Yoga",
       "town": "Nevada City",
-      "timeLabel": "11:00 am",
-      "note": "",
-      "url": null,
+      "timeLabel": "11:00 am – 12:00 pm",
+      "note": "A Yoga class to support flexibility, strength, breathing and overall wellness. All experience levels are welcome! A limited number of yoga…",
+      "url": "https://nevadacountyca.libcal.com/event/17648665",
       "sortMinutes": 660
     },
     {
-      "title": "Poetry Open Mic",
+      "title": "Cars and coffee grass valley",
       "town": "Grass Valley",
-      "timeLabel": "5:00 pm – 6:00 pm",
-      "note": "Facilitated by Rev. Lani Howard In Person or via Zoom Meeting ID: 869 2826 3228 5:00 pm (PT) Bring your favorite poem to share. Maybe you…",
-      "url": "https://sierracenter.org/events%2C-groups%2C-classes",
-      "sortMinutes": 1020
+      "timeLabel": "7:00 am – 10:00 am",
+      "note": "is a weekly car event at daily donuts in the McKnight crossing shopping center every Saturday morning from 7 to 10",
+      "url": null,
+      "sortMinutes": 420
     },
     {
-      "title": "58th Annual Cornish Christmas",
+      "title": "Bilingual Family Storytime",
       "town": "Grass Valley",
-      "timeLabel": "6:00 pm – 9:00 pm",
-      "note": "A cherished tradition that brings our community together with warmth, light, and holiday cheer. Step into a winter wonderland in historic…",
-      "url": "https://downtowngrassvalley.com/gvda-events/58th-annual-cornish-christmas-2026/",
-      "sortMinutes": 1080
+      "timeLabel": "10:30 am – 11:30 am",
+      "note": "Join us on the second Saturday of the month at 10:30 am for a Spanish Bilingual Family Storytime at the Grass Valley Library. After story…",
+      "url": "https://nevadacountyca.libcal.com/event/16667666",
+      "sortMinutes": 630
     },
     {
       "title": "Victorian Christmas at the Foundry!",

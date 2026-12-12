@@ -237,24 +237,15 @@ function isLocalPlace(place) {
 const CLOSURE = /\b(closed|closure|no school|cancell?ed)\b/i;
 
 /**
- * Repeats and long runs. They are kept, but they sort after one-time events,
- * so a weekly storytime does not take one of the three places on the page.
+ * A weekly repeat, or a run that lasts more than a day. It is kept, but it
+ * sorts after one-time events, so it does not take one of the three places.
  */
-const ROUTINE =
-  /\b(every (mon|tues|wednes|thurs|fri|satur|sun)day|weekly|each week|story ?time|ongoing)\b/i;
-
-function isClosure(title) {
-  return CLOSURE.test(title);
-}
-
-function isRoutine(text, timeLabel) {
-  if (/^through\b/i.test(timeLabel)) return true;
-  return ROUTINE.test(text);
-}
+const ROUTINE = /\b(weekly|each week|every (mon|tue|wed|thu|fri|sat|sun)|story ?time)\b/i;
 
 /** 0 for a one-time event, 1 for a weekly repeat or a long run. */
 function tier(event) {
-  return isRoutine(`${event.title} ${event.note}`, event.timeLabel) ? 1 : 0;
+  if (event.timeLabel.startsWith('Through')) return 1;
+  return ROUTINE.test(`${event.title} ${event.note}`) ? 1 : 0;
 }
 
 /* ---------- iCalendar ---------- */
@@ -472,7 +463,7 @@ async function main() {
   const seen = new Set();
   const events = found
     .filter((event) => event.dayKey === today && isLocalPlace(event.place))
-    .filter((event) => !isClosure(event.title))
+    .filter((event) => !CLOSURE.test(event.title))
     .filter((event) => {
       const key = `${event.title.toLowerCase()}|${event.town.toLowerCase()}`;
       if (seen.has(key)) return false;

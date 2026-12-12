@@ -12,21 +12,14 @@ $ErrorActionPreference = 'Stop'
 $project = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $taskName = 'Today in Colfax morning refresh'
 $morning = Join-Path $project 'scripts\morning.mjs'
-$logDir = Join-Path $project 'logs'
 
 $node = Get-Command node -ErrorAction SilentlyContinue
 if (-not $node) {
     throw 'node was not found on PATH. Install Node 22 or newer, then try again.'
 }
 
-$astro = Join-Path $project 'node_modules\astro\bin\astro.mjs'
-if (-not (Test-Path $astro)) {
-    throw 'Astro is not installed. Run "npm install" in the project folder, then try again.'
-}
-
-New-Item -ItemType Directory -Force -Path $logDir | Out-Null
-
 # Run node directly, so the task does not depend on npm on the task's PATH.
+# morning.mjs says so itself if Astro is missing.
 $action = New-ScheduledTaskAction -Execute $node.Source -Argument ('"' + $morning + '"') -WorkingDirectory $project
 $trigger = New-ScheduledTaskTrigger -Daily -At 6:30am
 $settings = New-ScheduledTaskSettingsSet `

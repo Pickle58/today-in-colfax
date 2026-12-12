@@ -30,7 +30,6 @@ export type EventFetchResult = {
   events: LocalEvent[];
   /** Names of sources that could not be read (offline, blocked, changed). */
   failedSources: string[];
-  checkedSources: string[];
 };
 
 export type EventLink = { label: string; url: string };
@@ -86,20 +85,14 @@ function isLocalPlace(place: string): boolean {
 const CLOSURE = /\b(closed|closure|no school|cancell?ed)\b/i;
 
 /**
- * Repeats and long runs. They are real, but they are not the reason to go out
- * today, so they come after one-time events in the list.
+ * A weekly repeat. It is real, but it is not the reason to go out today, so it
+ * comes after one-time events in the list.
  */
-const ROUTINE =
-  /\b(every (mon|tues|wednes|thurs|fri|satur|sun)day|weekly|each week|story ?time|ongoing)\b/i;
-
-function isClosure(title: string): boolean {
-  return CLOSURE.test(title);
-}
+const ROUTINE = /\b(weekly|each week|every (mon|tue|wed|thu|fri|sat|sun)|story ?time)\b/i;
 
 /** A weekly repeat, or a run that lasts more than a day ("Through Jan 9"). */
 function isRoutine(text: string, timeLabel: string): boolean {
-  if (/^through\b/i.test(timeLabel)) return true;
-  return ROUTINE.test(text);
+  return timeLabel.startsWith('Through') || ROUTINE.test(text);
 }
 
 type RawEvent = {
@@ -255,7 +248,7 @@ export function snapshotEvents(snapshot: EventsSnapshot, today: string): LocalEv
   const events: LocalEvent[] = [];
   for (const saved of snapshot.events) {
     const title = String(saved.title ?? '').trim();
-    if (!title || isClosure(title)) continue;
+    if (!title || CLOSURE.test(title)) continue;
     const town = String(saved.town ?? '').trim() || 'Nevada County';
     const timeLabel = String(saved.timeLabel ?? '').trim();
     const note = String(saved.note ?? '').trim();
@@ -300,7 +293,7 @@ export function combineEvents(...groups: LocalEvent[][]): LocalEvent[] {
 
 function buildEvent(raw: RawEvent): LocalEvent | null {
   const title = raw.title.replace(/\s+/g, ' ').trim();
-  if (!title || isClosure(title)) return null;
+  if (!title || CLOSURE.test(title)) return null;
   return {
     title,
     town: raw.town || 'Nevada County',
@@ -566,16 +559,10 @@ export async function fetchTodaysEvents(
 
   const found: RawEvent[] = [];
   const failedSources: string[] = [];
-  const checkedSources: string[] = [];
 
   results.forEach((result, index) => {
-    const source = list[index];
-    if (result.status === 'fulfilled') {
-      checkedSources.push(source.name);
-      found.push(...result.value);
-    } else {
-      failedSources.push(source.name);
-    }
+    if (result.status === 'fulfilled') found.push(...result.value);
+    else failedSources.push(list[index].name);
   });
 
   const resolved: LocalEvent[] = [];
@@ -587,6 +574,5 @@ export async function fetchTodaysEvents(
   return {
     events: combineEvents(resolved).slice(0, limit),
     failedSources,
-    checkedSources,
   };
 }
