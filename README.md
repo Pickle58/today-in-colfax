@@ -45,6 +45,19 @@ To refresh only the saved events, without a full build:
 npm run events:build
 ```
 
+## Daily check on GitHub
+
+`.github/workflows/daily-events.yml` runs every morning at 14:00 UTC, which is
+about 6 in the morning in Colfax in winter and 7 in summer. It fetches the
+calendars and builds the site, to show that both still work. It does not commit,
+push or deploy anything, so branch protection cannot block it.
+
+To run it by hand: open the repo on GitHub, go to Actions, open "Daily build",
+and click "Run workflow".
+
+The saved events in the repo change only when you run `npm run build` or
+`npm run events:build` and commit `src/data/events-snapshot.json`.
+
 ## How the events work
 
 - At build time: Nevada County, Nevada County Library, Grass Valley Downtown,
@@ -58,8 +71,8 @@ npm run events:build
 - If nothing can be read, the page shows a calm message and links to local
   calendars to check.
 
-A build with no network still succeeds. The saved events are then empty and the
-page shows the fallback.
+A build with no network still succeeds. If no calendar can be read at all, the
+last saved events stay in the file. A broken feed never erases today's events.
 
 ## Files
 

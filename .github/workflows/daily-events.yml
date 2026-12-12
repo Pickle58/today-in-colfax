@@ -1,9 +1,9 @@
-name: Daily events
+name: Daily build
 
-# Fetches the local calendars and builds the site every morning in Colfax time,
-# then saves the new events back to the repo. It deploys nothing.
+# Checks that the event fetch and the build still work every morning in Colfax
+# time. It changes nothing, commits nothing and deploys nothing.
 #
-# You can also run it by hand: Actions -> Daily events -> Run workflow.
+# You can also run it by hand: Actions -> Daily build -> Run workflow.
 
 on:
   schedule:
@@ -12,10 +12,10 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  refresh:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -32,21 +32,6 @@ jobs:
       - name: Install
         run: npm ci
 
-      - name: Fetch today's events
-        run: npm run events:build
-
-      - name: Build the site
-        # The build has its own fetch step. This flag stops a second fetch.
-        run: npm run build --ignore-scripts
-
-      - name: Save the new events
-        run: |
-          if git diff --quiet -- src/data/events-snapshot.json; then
-            echo "No change in the saved events."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add src/data/events-snapshot.json
-          git commit -m "Refresh saved events for $(date -u +%Y-%m-%d)"
-          git push
+      # `npm run build` fetches today's events first, then builds the site.
+      - name: Fetch the events and build the site
+        run: npm run build
