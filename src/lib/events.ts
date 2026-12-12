@@ -3,18 +3,18 @@
  *
  * There is no free events API for this area, so this module reads public
  * local calendars. Every network call, every parser and every fallback link
- * lives here. Only sources that a browser may read directly are used. A
- * calendar that blocks the browser is reported as failed, and the page shows
- * the calm fallback with the links below. It never invents an event.
+ * lives here. The page reads the City of Colfax calendar on every visit,
+ * because only that calendar lets a browser read it. The town calendars that
+ * do not are read when the page is built, by scripts/fetch-events.mjs. A
+ * calendar that fails is reported as failed, and the page shows the calm
+ * fallback with the links below. It never invents an event.
  */
-
-const TZ = 'America/Los_Angeles';
 
 export type LocalEvent = {
   title: string;
   /** Town name, or "Nevada County" when the source does not say. */
   town: string;
-  /** "7:00 pm", "3:30 – 6:30 pm" or "All day". */
+  /** "7:00 pm", "3:30 â€“ 6:30 pm" or "All day". */
   timeLabel: string;
   /** One short line about the event. */
   note: string;
@@ -112,43 +112,27 @@ type RawEvent = {
   timeLabel: string;
   note: string;
   url: string | null;
-  dayKey: string;
   sortMinutes: number;
 };
 
 type Source = {
   name: string;
-  kind: 'tribe' | 'trumba' | 'ics';
   url: string;
   /** Town to use when the source only covers one town. */
   town: string;
 };
 
+/**
+ * Calendars the page reads when it opens. Only the City of Colfax calendar
+ * lets a browser read it, so it is the only one here. The town calendars that
+ * do not are read at build time by scripts/fetch-events.mjs.
+ */
 function sources(today: string): Source[] {
   return [
     {
-      name: 'Go Nevada County',
-      kind: 'trumba',
-      url: 'https://www.trumba.com/calendars/explore-nevada-county.json',
-      town: '',
-    },
-    {
       name: 'City of Colfax',
-      kind: 'tribe',
       url: `https://colfax-ca.gov/wp-json/tribe/events/v1/events?start_date=${today}&end_date=${today}&per_page=20`,
       town: 'Colfax',
-    },
-    {
-      name: 'Nevada City',
-      kind: 'ics',
-      url: 'https://nevadacityca.gov/common/modules/iCalendar/iCalendar.aspx?catID=24&feed=calendar',
-      town: 'Nevada City',
-    },
-    {
-      name: 'Nevada County',
-      kind: 'ics',
-      url: 'https://nevadacountyca.gov/common/modules/iCalendar/iCalendar.aspx?catID=14&feed=calendar',
-      town: 'Nevada City',
     },
   ];
 }
@@ -174,7 +158,7 @@ function shorten(text: string, limit = 140): string {
   if (clean.length <= limit) return clean;
   const cut = clean.slice(0, limit);
   const lastSpace = cut.lastIndexOf(' ');
-  return `${cut.slice(0, lastSpace > 60 ? lastSpace : limit).trim()}…`;
+  return `${cut.slice(0, lastSpace > 60 ? lastSpace : limit).trim()}â€¦`;
 }
 
 /**
@@ -185,7 +169,7 @@ function cleanNote(text: string, title: string): string {
   const withoutLinks = text.replace(/https?:\/\/\S+/g, ' ').replace(/\s+/g, ' ').trim();
   let body = withoutLinks;
   if (body.toLowerCase().startsWith(title.toLowerCase())) {
-    body = body.slice(title.length).replace(/^[\s:–—.-]+/, '');
+    body = body.slice(title.length).replace(/^[\s:â€“â€”.-]+/, '');
   }
   if (body.length < 20) return '';
   return shorten(body);
@@ -204,27 +188,9 @@ function clockLabel(minutes: number): string {
 function timeRange(startMinutes: number, endMinutes: number | null, allDay: boolean): string {
   if (allDay) return 'All day';
   if (endMinutes !== null && endMinutes > startMinutes && endMinutes - startMinutes <= 12 * 60) {
-    return `${clockLabel(startMinutes)} – ${clockLabel(endMinutes)}`;
+    return `${clockLabel(startMinutes)} â€“ ${clockLabel(endMinutes)}`;
   }
   return clockLabel(startMinutes);
-}
-
-/** Pacific calendar day and clock for a real Date. */
-function pacificParts(date: Date): { dayKey: string; minutes: number } {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: TZ,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(date);
-  const get = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? 0);
-  return {
-    dayKey: `${get('year')}-${pad(get('month'))}-${pad(get('day'))}`,
-    minutes: get('hour') * 60 + get('minute'),
-  };
 }
 
 function detectTown(text: string, fallback = ''): string {
@@ -322,108 +288,6 @@ function buildEvent(raw: RawEvent): LocalEvent | null {
 }
 
 /* ------------------------------------------------------------------ */
-/* iCalendar (ICS)                                                     */
-/* ------------------------------------------------------------------ */
-
-function unfoldIcs(text: string): string[] {
-  return text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/);
-}
-
-function unescapeIcs(value: string): string {
-  return value
-    .replace(/\\n/gi, ' ')
-    .replace(/\\,/g, ',')
-    .replace(/\\;/g, ';')
-    .replace(/\\\\/g, '\\')
-    .trim();
-}
-
-type IcsWhen = { dayKey: string; minutes: number; allDay: boolean };
-
-function parseIcsDate(rawValue: string, params: string): IcsWhen | null {
-  const value = rawValue.trim();
-  if (!value) return null;
-
-  const isDateOnly = /VALUE=DATE(?!-TIME)/i.test(params) || /^\d{8}$/.test(value);
-  const dateMatch = value.match(/^(\d{4})(\d{2})(\d{2})$/);
-  if (isDateOnly && dateMatch) {
-    return {
-      dayKey: `${dateMatch[1]}-${dateMatch[2]}-${dateMatch[3]}`,
-      minutes: 0,
-      allDay: true,
-    };
-  }
-
-  const dateTimeMatch = value.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})?(Z)?$/);
-  if (!dateTimeMatch) return null;
-
-  const [, year, month, day, hour, minute, , utcSuffix] = dateTimeMatch;
-
-  if (utcSuffix === 'Z') {
-    const date = new Date(
-      Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute)),
-    );
-    const parts = pacificParts(date);
-    return { dayKey: parts.dayKey, minutes: parts.minutes, allDay: false };
-  }
-
-  // No time zone suffix: treat the value as Pacific wall-clock time.
-  return {
-    dayKey: `${year}-${month}-${day}`,
-    minutes: Number(hour) * 60 + Number(minute),
-    allDay: false,
-  };
-}
-
-function parseIcs(text: string, sourceTown: string, today: string): RawEvent[] {
-  const events: RawEvent[] = [];
-  let fields: Record<string, string> | null = null;
-
-  for (const line of unfoldIcs(text)) {
-    if (line.startsWith('BEGIN:VEVENT')) {
-      fields = {};
-      continue;
-    }
-    if (line.startsWith('END:VEVENT')) {
-      const current = fields;
-      fields = null;
-      if (!current) continue;
-
-      const start = parseIcsDate(current.DTSTART ?? '', current['DTSTART@'] ?? '');
-      const end = parseIcsDate(current.DTEND ?? '', current['DTEND@'] ?? '');
-      if (!start || start.dayKey !== today) continue;
-
-      if (!isLocalPlace(current.LOCATION ?? '')) continue;
-      const place = `${current.LOCATION ?? ''} ${current.DESCRIPTION ?? ''}`;
-      events.push({
-        title: unescapeIcs(current.SUMMARY ?? ''),
-        town: detectTown(place, sourceTown),
-        timeLabel: timeRange(
-          start.minutes,
-          end?.dayKey === start.dayKey ? end.minutes : null,
-          start.allDay,
-        ),
-        note: unescapeIcs(current.DESCRIPTION ?? ''),
-        url: null,
-        dayKey: start.dayKey,
-        sortMinutes: start.allDay ? 24 * 60 : start.minutes,
-      });
-      continue;
-    }
-    if (!fields) continue;
-
-    const colon = line.indexOf(':');
-    if (colon < 0) continue;
-    const rawName = line.slice(0, colon);
-    const name = rawName.split(';')[0].toUpperCase();
-    fields[name] = line.slice(colon + 1);
-    fields[`${name}@`] = rawName;
-  }
-
-  return events;
-}
-
-/* ------------------------------------------------------------------ */
 /* WordPress "The Events Calendar" JSON                                */
 /* ------------------------------------------------------------------ */
 
@@ -465,63 +329,6 @@ function parseTribe(data: unknown, sourceTown: string, today: string): RawEvent[
       timeLabel: allDay ? 'All day' : timeRange(minutes, endMinutes, false),
       note: toText(item.description),
       url: item.url ?? null,
-      dayKey: today,
-      sortMinutes: allDay ? 24 * 60 : minutes,
-    });
-  }
-  return out;
-}
-
-/* ------------------------------------------------------------------ */
-/* Trumba (Go Nevada County) JSON                                      */
-/* ------------------------------------------------------------------ */
-
-type TrumbaEvent = {
-  title?: string;
-  description?: string;
-  startDateTime?: string;
-  endDateTime?: string;
-  location?: string;
-  permaLinkUrl?: string;
-  allDay?: boolean;
-  customFields?: { label?: string; value?: string }[];
-};
-
-function parseTrumba(data: unknown, today: string): RawEvent[] {
-  if (!Array.isArray(data)) return [];
-  const out: RawEvent[] = [];
-
-  for (const item of data as TrumbaEvent[]) {
-    const start = String(item.startDateTime ?? '');
-    if (!start.startsWith(today)) continue;
-
-    const startClock = start.split('T')[1] ?? '';
-    const [hour, minute] = startClock.split(':').map(Number);
-    if (!Number.isFinite(hour)) continue;
-    const minutes = hour * 60 + (minute || 0);
-
-    let endMinutes: number | null = null;
-    const end = String(item.endDateTime ?? '');
-    if (end.startsWith(today) && end.includes('T')) {
-      const [endHour, endMinute] = end.split('T')[1].split(':').map(Number);
-      if (Number.isFinite(endHour)) endMinutes = endHour * 60 + (endMinute || 0);
-    }
-
-    const region = (item.customFields ?? [])
-      .filter((field) => /town|city|region/i.test(String(field.label ?? '')))
-      .map((field) => toText(field.value))
-      .join(' ');
-    const place = `${toText(item.location)} ${region}`;
-    if (!isLocalPlace(place)) continue;
-    const allDay = Boolean(item.allDay);
-
-    out.push({
-      title: toText(item.title),
-      town: detectTown(place, 'Nevada County'),
-      timeLabel: allDay ? 'All day' : timeRange(minutes, endMinutes, false),
-      note: toText(item.description),
-      url: item.permaLinkUrl ?? null,
-      dayKey: today,
       sortMinutes: allDay ? 24 * 60 : minutes,
     });
   }
@@ -551,14 +358,8 @@ async function fetchText(url: string, timeoutMs = 9000): Promise<string> {
 
 async function readSource(source: Source, today: string): Promise<RawEvent[]> {
   const body = await fetchText(source.url);
-
-  if (source.kind === 'ics') {
-    if (!body.includes('BEGIN:VCALENDAR')) throw new Error('not a calendar');
-    return parseIcs(body, source.town, today);
-  }
   const data = JSON.parse(body) as unknown;
-  if (source.kind === 'tribe') return parseTribe(data, source.town, today);
-  return parseTrumba(data, today);
+  return parseTribe(data, source.town, today);
 }
 
 /**
