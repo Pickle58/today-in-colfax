@@ -4,8 +4,10 @@ A small, calm start page for Colfax, California. It shows the date, sunrise and
 sunset, today's weather, a short forecast, and three things on today in Colfax,
 Grass Valley and Nevada City.
 
+Live site: https://today-in-colfax.vercel.app
+
 Live data comes from free, public sources. There are no API keys and no
-accounts.
+accounts in the page.
 
 ## Node version
 
@@ -46,16 +48,46 @@ To refresh only the saved events, without a full build:
 npm run events:build
 ```
 
+## Deploy
+
+Vercel (a free website host) builds the site from the GitHub repo and serves it
+at https://today-in-colfax.vercel.app. It runs `npm run build` with Node 22.x,
+so the prebuild event fetch runs on every deploy.
+
+A separate Deploy workflow starts every production deploy by calling a Vercel
+deploy hook. It runs on a push to `main`, after a successful Daily events run,
+and on a manual button. Vercel's own push deploys are off in `vercel.json`, so
+each change deploys once.
+
+One time setup (already done for this repo):
+
+1. In Vercel, import the GitHub repo as project `today-in-colfax` so the
+   address is https://today-in-colfax.vercel.app. Keep the repo connected to
+   Git, because deploy hooks need that connection.
+2. In the project settings, set Node.js to 22.x and the production branch to
+   `main`. Framework preset is Astro.
+3. In Settings, open Git, then Deploy Hooks. Make a hook for branch `main` and
+   copy its URL.
+4. In the GitHub repo, open Settings, then Secrets and variables, then Actions.
+   Add a repository secret named `VERCEL_DEPLOY_HOOK_URL` with the hook URL.
+
+If the hook URL is empty or the call fails, the Deploy workflow fails and the
+last good site stays live. A failed Vercel build also leaves the last good site
+live. To fix a bad but ready deployment, revert the bad commit on `main` (this
+triggers a new deploy), or use Instant Rollback in the Vercel dashboard. The
+manual Run workflow button only rebuilds current `main`. Build logs and deploy
+history live in the Vercel dashboard.
+
 ## Daily refresh on GitHub
 
 `.github/workflows/daily-events.yml` runs every morning at 14:00 UTC, which is
 about 6 in the morning in Colfax in winter and 7 in summer. It fetches the
-calendars, builds the site, and saves the new events back to the repo as a
-commit. It does not deploy anything.
+calendars and builds the site as a health check. It commits nothing and pushes
+nothing. When it succeeds, the Deploy workflow runs and asks Vercel to publish
+a fresh build, which fetches its own events.
 
 To run it by hand: open the repo on GitHub, go to Actions, open "Daily events",
-and click "Run workflow". If you pushed a change since it started, it rebases
-before it pushes its own commit. Only one run happens at a time.
+and click "Run workflow". Only one run happens at a time.
 
 ## How the events work
 

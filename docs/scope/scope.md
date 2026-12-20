@@ -15,7 +15,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | B | Weather card | Existing | existing |
 | C | Today's events card | Existing | existing |
 | D | Morning event refresh | Existing | existing |
-| 1 | Live site and deploy | Slice 1 | planned |
+| 1 | Live site and deploy | Slice 1 | in-progress |
 | 2 | Favicon and link preview | Slice 2 | planned |
 
 ## Existing
@@ -34,10 +34,17 @@ Daily GitHub workflow that fetches the calendars, builds the site, and commits t
 
 ## Slice 1: Live site and deploy
 
-### 1. Live site and deploy · needs a decision
+### 1. Live site and deploy · in-progress
 The current page online at a free public HTTPS address. Every push to main deploys, and the morning events run deploys its fresh build too.
 **Done when:** the page is reachable at a public HTTPS URL with today's date, weather and events working; a push to main updates the live site; the morning workflow deploys after its commit; a failed deploy leaves the last good site up.
-- [ ] Design it (spec): `/architect live site and deploy`
+spec [0001](../specs/0001-live-site-and-deploy.md)
+- [x] Design it (spec): `/architect live site and deploy`
+- [ ] Build it: /develop live site and deploy
+  - [ ] Vercel project setup, deploy hook secret, and `vercel.json` (AC-1, AC-4, AC-6)
+  - [ ] Deploy workflow with push, after daily run, and manual triggers (AC-2, AC-3, AC-5, AC-7)
+  - [ ] Daily events drops the save step and keeps fetch and build only (AC-3, AC-8)
+  - [ ] README and `scripts/AGENTS.md` deploy and recovery docs (AC-8)
+- [ ] Verify it: /check verify live site and deploy
 
 ## Slice 2: Favicon and link preview
 

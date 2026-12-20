@@ -2,7 +2,7 @@
 
 ## Overview
 
-These Node scripts run at build time, not in the browser. `fetch-events.mjs` reads the public calendars that a browser cannot access and saves today's events to `src/data/events-snapshot.json`. `morning.mjs` runs that fetch and a full build locally and keeps a short log. The daily GitHub workflow runs the same steps in CI and commits the snapshot.
+These Node scripts run at build time, not in the browser. `fetch-events.mjs` reads the public calendars that a browser cannot access and saves today's events to `src/data/events-snapshot.json`. `morning.mjs` runs that fetch and a full build locally and keeps a short log. The daily GitHub workflow runs the same steps in CI as a health check and commits nothing. The Deploy workflow then calls the Vercel deploy hook, and Vercel builds and serves the site at https://today-in-colfax.vercel.app.
 
 ## Key files
 
@@ -10,7 +10,9 @@ These Node scripts run at build time, not in the browser. `fetch-events.mjs` rea
 |---|---|
 | `scripts/fetch-events.mjs` | Reads iCalendar feeds and the techporch.org events index, filters to local places, writes the snapshot |
 | `scripts/morning.mjs` | Local refresh and build for a Windows task, writes `logs/morning.log` (kept to 400 lines) |
-| `.github/workflows/daily-events.yml` | Daily run at 14:00 UTC (about 6 or 7 am in Colfax), builds, commits the snapshot, deploys nothing |
+| `.github/workflows/daily-events.yml` | Daily run at 14:00 UTC (about 6 or 7 am in Colfax), fetches and builds only, commits and deploys nothing |
+| `.github/workflows/deploy.yml` | Calls the Vercel deploy hook on push to `main`, after a successful Daily events run, and on manual dispatch |
+| `vercel.json` | Vercel build command `npm run build`, output `dist`, and Git push deploys off |
 | `daily-events-refresh/` and `daily-events-refresh.zip` | Older copies from an earlier change, not used by the app |
 
 ## Conventions
@@ -26,7 +28,8 @@ These Node scripts run at build time, not in the browser. `fetch-events.mjs` rea
 - If no calendar can be read at all, the script exits without touching the snapshot, so the last good events stay. A real fault (broken parser, write error) exits with code 1 and also leaves the saved file alone.
 - The snapshot is capped at 12 events, so the page has enough after live Colfax events are merged in.
 - The GitHub workflow calls `npm run build --ignore-scripts` after its own fetch step, to stop the prebuild from fetching a second time.
-- The workflow commits only when `src/data/events-snapshot.json` changed, and it rebases before pushing.
+- The daily workflow does not commit or push the snapshot, because the file is ignored by git. Vercel runs `npm run build` itself on every deploy, which fetches fresh events in the prebuild step.
+- The Deploy workflow holds the only secret, `VERCEL_DEPLOY_HOOK_URL`. It passes the URL through an environment variable, never in logs, and has `permissions: {}`. If the hook fails or times out, the job fails and the last good Vercel deployment stays live.
 - `morning.mjs` mentions `scripts/install-morning-job.ps1`, but that file is not in the repo.
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._

@@ -1,0 +1,33 @@
+name: Deploy
+
+# Calls the Vercel deploy hook so Vercel builds and publishes the latest main.
+# Runs on a push to main, after a successful Daily events run, and by hand.
+# Vercel's own push deploys are off (vercel.json), so each trigger deploys once.
+
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: [Daily events]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger the Vercel deploy hook
+        env:
+          VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+        run: |
+          test -n "$VERCEL_DEPLOY_HOOK_URL"
+          curl --fail --silent --show-error --max-time 10 --request POST "$VERCEL_DEPLOY_HOOK_URL"

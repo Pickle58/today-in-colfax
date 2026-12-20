@@ -1,7 +1,8 @@
 name: Daily events
 
-# Fetches the local calendars and builds the site every morning in Colfax time,
-# then saves the new events back to the repo. It deploys nothing.
+# Fetches the local calendars and builds the site every morning in Colfax time
+# as a health check. It commits nothing. After it succeeds, the Deploy workflow
+# runs and asks Vercel to publish a fresh build from main.
 #
 # You can also run it by hand: Actions -> Daily events -> Run workflow.
 
@@ -12,9 +13,9 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
-# Two runs at once would race for the same commit.
+# Only one morning run at a time.
 concurrency:
   group: daily-events
   cancel-in-progress: false
@@ -27,9 +28,6 @@ jobs:
     steps:
       - name: Get the code
         uses: actions/checkout@v4
-        with:
-          # Full history, so a rebase before the push works.
-          fetch-depth: 0
 
       - name: Set up Node
         uses: actions/setup-node@v4
@@ -46,17 +44,3 @@ jobs:
       - name: Build the site
         # The build has its own fetch step. This flag stops a second fetch.
         run: npm run build --ignore-scripts
-
-      - name: Save the new events
-        run: |
-          if git diff --quiet -- src/data/events-snapshot.json; then
-            echo "No change in the saved events."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add src/data/events-snapshot.json
-          git commit -m "Refresh saved events for $(date -u +%Y-%m-%d)"
-          # A push from James since checkout would reject the push. Rebase first.
-          git pull --rebase origin "${GITHUB_REF_NAME}"
-          git push

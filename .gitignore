@@ -10,3 +10,6 @@ apply-pending.ps1
 # Written by scripts/fetch-events.mjs on every build.
 src/data/events-snapshot.json
 npm-debug.log*
+.vercel/
+.vercel
+.env*
