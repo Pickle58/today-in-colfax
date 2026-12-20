@@ -14,10 +14,10 @@
  *    Their own sites block a build server (Cloudflare) or send an empty
  *    page, so the index is the only way to read them.
  *
- * The script keeps the events for the build day in Colfax time and writes
- * src/data/events-snapshot.json. The page shows them while the build is still
- * for "today", and falls back to the live Colfax calendar and the calendar
- * links when the page gets old.
+ * The script keeps the events for the build day and the next day in Colfax
+ * time and writes src/data/events-snapshot.json. The page shows them while the
+ * build is still for "today", and falls back to the live Colfax calendar and
+ * the calendar links when the page gets old.
  *
  * Closure notices are dropped. Weekly repeats and long runs are kept, but put
  * after one-time events, so they do not take the three places on the page.
@@ -398,7 +398,7 @@ function parseIcs(text, source) {
       const url = unescapeIcs(current.URL ?? '');
       const linkInText = description.match(/Link:\s*(https?:\/\/[^\s<]+)/i)?.[1] ?? '';
       const directUrl = description.trim().match(/^https?:\/\/\S+/i)?.[0] ?? '';
-      const region = source.regional ? trumbaRegion(description) : '';
+      const region = trumbaRegion(description);
       const place = source.regional
         ? [region, location].filter(Boolean).join(' ')
         : location || description;
@@ -407,7 +407,7 @@ function parseIcs(text, source) {
 
       events.push({
         title: title.replace(/\s+/g, ' '),
-        town: detectTown(place, sourceTown),
+        town: detectTown(region, '') || detectTown(place, sourceTown),
         timeLabel: timeRange(
           start.minutes,
           end && end.dayKey === start.dayKey ? end.minutes : null,
@@ -437,12 +437,12 @@ function parseIcs(text, source) {
 
 /* ---------- county events index (Miners Foundry, Center for the Arts) ---------- */
 
-function parseIndex(payload, source, today) {
+function parseIndex(payload, source, today, tomorrow) {
   if (!payload || !Array.isArray(payload.events)) throw new Error('no event list');
 
   const events = [];
   for (const item of payload.events) {
-    if (!item || item.day !== today) continue;
+    if (!item || (item.day !== today && item.day !== tomorrow)) continue;
 
     const host = String(item.sourceHost ?? '');
     const match = (source.hosts ?? []).find((entry) => host.includes(entry.host));
@@ -481,7 +481,7 @@ function parseIndex(payload, source, today) {
       note: cleanNote(String(item.summary ?? ''), title),
       routine: saysRoutine(title, item.summary),
       url: typeof item.url === 'string' && /^https?:/.test(item.url) ? item.url : null,
-      dayKey: today,
+      dayKey: item.day,
       sortMinutes: allDay || !start ? 24 * 60 : start.minutes,
       place: venue,
     });
@@ -554,14 +554,14 @@ async function readCalendar(source) {
   }
 }
 
-async function readSource(source, today) {
+async function readSource(source, today, tomorrow) {
   if (source.kind === 'index') {
     const response = await fetch(`${source.url}${today}`, {
       signal: AbortSignal.timeout(25_000),
       headers: { accept: 'application/json' },
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return parseIndex(await response.json(), source, today);
+    return parseIndex(await response.json(), source, today, tomorrow);
   }
 
   if (source.kind === 'rss') {
@@ -578,9 +578,35 @@ async function readSource(source, today) {
   return parseIcs(await readCalendar(source), source);
 }
 
+function pickEvents(found, day) {
+  const seen = new Set();
+  return found
+    .filter((event) => event.dayKey === day)
+    .filter((event) => !CLOSURE.test(event.title))
+    .filter((event) => {
+      const key = `${event.title.toLowerCase()}|${event.town.toLowerCase()}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .sort((a, b) => tier(a) - tier(b) || a.sortMinutes - b.sortMinutes)
+    .map(({ title, town, timeLabel, note, url, sortMinutes, routine }) => ({
+      title,
+      town: town || 'Nevada County',
+      timeLabel,
+      note,
+      url,
+      sortMinutes,
+      routine: Boolean(routine) || timeLabel.startsWith('Through'),
+    }));
+}
+
 async function main() {
   const today = pacificParts(new Date()).dayKey;
-  const results = await Promise.allSettled(SOURCES.map((source) => readSource(source, today)));
+  const tomorrow = addDays(today, 1);
+  const results = await Promise.allSettled(
+    SOURCES.map((source) => readSource(source, today, tomorrow)),
+  );
 
   const found = [];
   const sources = [];
@@ -601,33 +627,17 @@ async function main() {
     return;
   }
 
-  const seen = new Set();
-  const events = found
-    .filter((event) => event.dayKey === today)
-    .filter((event) => !CLOSURE.test(event.title))
-    .filter((event) => {
-      const key = `${event.title.toLowerCase()}|${event.town.toLowerCase()}`;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    })
-    .sort((a, b) => tier(a) - tier(b) || a.sortMinutes - b.sortMinutes)
-    .map(({ title, town, timeLabel, note, url, sortMinutes, routine }) => ({
-      title,
-      town: town || 'Nevada County',
-      timeLabel,
-      note,
-      url,
-      sortMinutes,
-      routine: Boolean(routine) || timeLabel.startsWith('Through'),
-    }));
+  const events = pickEvents(found, today);
+  const tomorrowEvents = pickEvents(found, tomorrow);
 
   const snapshot = {
     generatedAt: new Date().toISOString(),
     day: today,
+    tomorrow,
     sources,
     failedSources,
     events,
+    tomorrowEvents,
   };
 
   await mkdir(dirname(OUT), { recursive: true });
@@ -635,6 +645,7 @@ async function main() {
   console.log(
     `[events] ${today}: ${events.length} event(s)` +
       (sources.length ? ` from ${sources.join(', ')}` : ' (no calendar could be read)') +
+      `; tomorrow ${tomorrow}: ${tomorrowEvents.length} event(s)` +
       (failedSources.length ? `; could not read ${failedSources.join(', ')}` : ''),
   );
 }

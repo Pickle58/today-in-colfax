@@ -50,18 +50,22 @@ export type SnapshotEvent = {
 export type EventsSnapshot = {
   generatedAt: string | null;
   day: string | null;
+  tomorrow?: string | null;
   sources: string[];
   failedSources?: string[];
   events: SnapshotEvent[];
+  tomorrowEvents?: SnapshotEvent[];
 };
 
 /** An empty snapshot, used when the build has not written one yet. */
 export const EMPTY_SNAPSHOT: EventsSnapshot = {
   generatedAt: null,
   day: null,
+  tomorrow: null,
   sources: [],
   failedSources: [],
   events: [],
+  tomorrowEvents: [],
 };
 
 /** Calendars James can check by hand. Always shown when no event is found. */
@@ -133,11 +137,11 @@ type Source = {
  * lets a browser read it, so it is the only one here. The town calendars that
  * do not are read at build time by scripts/fetch-events.mjs.
  */
-function sources(today: string): Source[] {
+function sources(day: string): Source[] {
   return [
     {
       name: 'City of Colfax',
-      url: `https://colfax-ca.gov/wp-json/tribe/events/v1/events?start_date=${today}&end_date=${today}&per_page=20`,
+      url: `https://colfax-ca.gov/wp-json/tribe/events/v1/events?start_date=${day}&end_date=${day}&per_page=20`,
       town: 'Colfax',
     },
   ];
@@ -220,16 +224,16 @@ function townRank(town: string): number {
   return index === -1 ? 3 : index;
 }
 
-/**
- * Events saved by the last build, but only when the build is for today.
- * An old page shows no saved events, so a stale event is never presented
- * as today's.
- */
-export function snapshotEvents(snapshot: EventsSnapshot, today: string): LocalEvent[] {
-  if (!snapshot || snapshot.day !== today || !Array.isArray(snapshot.events)) return [];
+/** The next YYYY-MM-DD day after a Colfax day key. */
+export function nextDay(day: string): string {
+  const [year, month, date] = day.split('-').map(Number);
+  const next = new Date(Date.UTC(year, month - 1, date + 1));
+  return `${next.getUTCFullYear()}-${pad(next.getUTCMonth() + 1)}-${pad(next.getUTCDate())}`;
+}
 
+function savedEvents(list: SnapshotEvent[]): LocalEvent[] {
   const events: LocalEvent[] = [];
-  for (const saved of snapshot.events) {
+  for (const saved of list) {
     const title = String(saved.title ?? '').trim();
     if (!title || CLOSURE.test(title)) continue;
     const town = String(saved.town ?? '').trim() || 'Nevada County';
@@ -251,6 +255,29 @@ export function snapshotEvents(snapshot: EventsSnapshot, today: string): LocalEv
     });
   }
   return events;
+}
+
+/**
+ * Events saved by the last build, but only when the build is for today.
+ * An old page shows no saved events, so a stale event is never presented
+ * as today's.
+ */
+export function snapshotEvents(snapshot: EventsSnapshot, today: string): LocalEvent[] {
+  if (!snapshot || snapshot.day !== today || !Array.isArray(snapshot.events)) return [];
+  return savedEvents(snapshot.events);
+}
+
+/** Saved tomorrow events, only when the snapshot is for today and tomorrow. */
+export function snapshotTomorrowEvents(snapshot: EventsSnapshot, today: string): LocalEvent[] {
+  if (
+    !snapshot ||
+    snapshot.day !== today ||
+    snapshot.tomorrow !== nextDay(today) ||
+    !Array.isArray(snapshot.tomorrowEvents)
+  ) {
+    return [];
+  }
+  return savedEvents(snapshot.tomorrowEvents);
 }
 
 /** Join event lists, drop repeats, and put the day in time order. */
@@ -307,21 +334,21 @@ type TribeEvent = {
   venue?: { venue?: string; city?: string; address?: string };
 };
 
-function parseTribe(data: unknown, sourceTown: string, today: string): RawEvent[] {
+function parseTribe(data: unknown, sourceTown: string, day: string): RawEvent[] {
   const payload = data as { events?: TribeEvent[] } | null;
   if (!payload?.events) return [];
   const out: RawEvent[] = [];
 
   for (const item of payload.events) {
     const start = String(item.start_date ?? '');
-    if (!start.startsWith(today)) continue;
+    if (!start.startsWith(day)) continue;
     const startTime = start.split(' ')[1] ?? '';
     const [hour, minute] = startTime.split(':').map(Number);
     const minutes = Number.isFinite(hour) ? hour * 60 + (minute || 0) : 0;
 
     const end = String(item.end_date ?? '');
     let endMinutes: number | null = null;
-    if (end.startsWith(today) && end.split(' ')[1]) {
+    if (end.startsWith(day) && end.split(' ')[1]) {
       const [endHour, endMinute] = end.split(' ')[1].split(':').map(Number);
       if (Number.isFinite(endHour)) endMinutes = endHour * 60 + (endMinute || 0);
     }
@@ -362,19 +389,19 @@ async function fetchText(url: string, timeoutMs = 9000): Promise<string> {
   }
 }
 
-async function readSource(source: Source, today: string): Promise<RawEvent[]> {
+async function readSource(source: Source, day: string): Promise<RawEvent[]> {
   const body = await fetchText(source.url);
   const data = JSON.parse(body) as unknown;
-  return parseTribe(data, source.town, today);
+  return parseTribe(data, source.town, day);
 }
 
 /**
- * Find all real events for today. Never throws.
+ * Find all real events for a day. Never throws.
  * A source that fails is reported by name, not hidden.
  */
-export async function fetchTodaysEvents(today: string): Promise<EventFetchResult> {
-  const list = sources(today);
-  const results = await Promise.allSettled(list.map((source) => readSource(source, today)));
+export async function fetchEventsForDay(day: string): Promise<EventFetchResult> {
+  const list = sources(day);
+  const results = await Promise.allSettled(list.map((source) => readSource(source, day)));
 
   const found: RawEvent[] = [];
   const failedSources: string[] = [];

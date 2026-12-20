@@ -303,6 +303,34 @@ a:hover {
   margin-bottom: 0.7rem;
 }
 
+.tomorrow {
+  margin-top: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--line);
+}
+
+.tomorrow-title {
+  margin: 0 0 0.55rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.tomorrow-events .event + .event {
+  margin-top: 0.55rem;
+  padding-top: 0.55rem;
+}
+
+.tomorrow-events .event-name {
+  font-size: 0.95rem;
+}
+
+.tomorrow-events .event-meta {
+  margin-bottom: 0;
+}
+
 .event-name {
   margin: 0;
   font-size: 1.02rem;
