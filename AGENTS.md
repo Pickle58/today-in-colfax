@@ -23,11 +23,11 @@ npm run build
 # Refresh saved events only / morning refresh and build
 npm run events:build
 npm run morning
-# Check shared place and town rules
+# Check shared place, town and weekend rules
 npm run check:places
 ```
 
-Type check: `npx astro check`. There is no test suite; `npm run check:places` checks the shared place rules. Specs live in `docs/specs/` (`NNNN-title.md`), starting with `0001-live-site-and-deploy.md`.
+Type check: `npx astro check`. There is no test suite; `npm run check:places` checks the shared place and weekend date rules. Specs live in `docs/specs/` (`NNNN-title.md`), starting with `0001-live-site-and-deploy.md`.
 
 ## Rules
 

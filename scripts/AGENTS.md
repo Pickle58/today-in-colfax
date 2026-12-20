@@ -9,7 +9,7 @@ These Node scripts run at build time, not in the browser. `fetch-events.mjs` rea
 | File | Owns |
 |---|---|
 | `scripts/fetch-events.mjs` | Reads iCalendar and RSS feeds and the techporch.org events index, filters to local places, writes the snapshot |
-| `scripts/check-place-rules.mjs` | Checks that the shared place and town rules match between `fetch-events.mjs` and `src/lib/events.ts` |
+| `scripts/check-place-rules.mjs` | Checks that the shared place, town and weekend date rules match between `fetch-events.mjs` and `src/lib/events.ts` |
 | `scripts/morning.mjs` | Local refresh and build for a Windows task, writes `logs/morning.log` (kept to 400 lines) |
 | `.github/workflows/daily-events.yml` | Daily run at 14:00 UTC (about 6 or 7 am in Colfax), fetches and builds only, commits and deploys nothing |
 | `.github/workflows/pull-request.yml` | Pull request checks against `main`: place rules, fetch, and build only; commits and deploys nothing |

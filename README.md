@@ -48,7 +48,7 @@ To refresh only the saved events, without a full build:
 npm run events:build
 ```
 
-To check that the shared place rules in the build script and page still match:
+To check that the shared place and weekend date rules in the build script and page still match:
 
 ```
 npm run check:places
