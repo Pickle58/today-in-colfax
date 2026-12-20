@@ -18,7 +18,7 @@ Tracer Bullet (one real thread through every layer first: get the current page l
 npm install
 # Dev server (http://localhost:4321)
 npm run dev
-# Build (prebuild runs scripts/fetch-events.mjs, then astro build)
+# Build (prebuild runs check:places then scripts/fetch-events.mjs, then astro build)
 npm run build
 # Refresh saved events only / morning refresh and build
 npm run events:build

@@ -38,6 +38,9 @@ jobs:
       - name: Install
         run: npm ci
 
+      - name: Check shared place rules
+        run: npm run check:places
+
       - name: Fetch today's events
         run: npm run events:build
 
