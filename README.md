@@ -1,8 +1,8 @@
 # Today in Colfax
 
 A small, calm start page for Colfax, California. It shows the date, sunrise and
-sunset, today's weather, a short forecast, and what is on today in Colfax,
-Grass Valley and Nevada City.
+sunset, today's weather, a short forecast, and what is on today and tomorrow in
+Colfax, Grass Valley and Nevada City.
 
 Live site: https://today-in-colfax.vercel.app
 
@@ -96,12 +96,16 @@ and click "Run workflow". Only one run happens at a time.
   Nevada City events, Nevada Theatre, and Miners Foundry plus the Center for
   the Arts. Miners Foundry and the Center do not allow a build server to read
   their own pages, so their events are taken from the public county events
-  index at techporch.org and filtered to those venues.
-- On every visit: the City of Colfax calendar, read in the browser.
-- The page shows the first three events. The rest sit behind a "More today"
-  toggle, so all of today's events are a click away.
-- Saved events are shown only when the build is for today. An older page shows
-  no saved events, so a stale event is never shown as today's.
+  index at techporch.org and filtered to those venues. The build saves events
+  for today and tomorrow.
+- On every visit: the City of Colfax calendar for today and tomorrow, read in
+  the browser.
+- The page shows the first three events for today. The rest sit behind a
+  "More today" toggle. A short "Tomorrow" glance below shows up to three events
+  for tomorrow, with more behind "More tomorrow".
+- Saved events are shown only when the build is for today and its tomorrow date
+  matches. An older page shows no saved events, so a stale event is never shown
+  as today's.
 - If a calendar fails during the build or a live check fails, the page still
   shows other events and adds a quiet line under the events card naming the
   calendars it could not check.

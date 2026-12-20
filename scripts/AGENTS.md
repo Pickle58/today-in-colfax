@@ -2,7 +2,7 @@
 
 ## Overview
 
-These Node scripts run at build time, not in the browser. `fetch-events.mjs` reads the public calendars that a browser cannot access and saves today's events to `src/data/events-snapshot.json`. `morning.mjs` runs that fetch and a full build locally and keeps a short log. The daily GitHub workflow runs the same steps in CI as a health check and commits nothing. The Deploy workflow then calls the Vercel deploy hook, and Vercel builds and serves the site at https://today-in-colfax.vercel.app.
+These Node scripts run at build time, not in the browser. `fetch-events.mjs` reads the public calendars that a browser cannot access and saves today's and tomorrow's events to `src/data/events-snapshot.json`. `morning.mjs` runs that fetch and a full build locally and keeps a short log. The daily GitHub workflow runs the same steps in CI as a health check and commits nothing. The Deploy workflow then calls the Vercel deploy hook, and Vercel builds and serves the site at https://today-in-colfax.vercel.app.
 
 ## Key files
 
@@ -21,13 +21,13 @@ These Node scripts run at build time, not in the browser. `fetch-events.mjs` rea
 - Sources live in the `SOURCES` array. An iCalendar feed uses `kind: 'ics'`, an RSS events feed uses `kind: 'rss'`, and the county events index uses `kind: 'index'` with a `hosts` filter for Miners Foundry and the Center for the Arts.
 - All dates go through `pacificParts` or `pacificDay` so they read in Colfax time. A date with no time is a Colfax day, not UTC midnight.
 - The town, nearby place, closure and routine patterns match `src/lib/events.ts`. Change both files together.
-- Go Nevada County and KNCO cover the whole region. Their events use Trumba's `City / Town / Region` field, or the venue address, and a missing or unknown place is dropped. A single-town feed can keep a venue-only listing through its source town.
+- All iCalendar events use Trumba's `City / Town / Region` field for the town when it is present. Go Nevada County and KNCO cover the whole region, so their events also use that field, or the venue address, for the local place check. A missing or unknown place is dropped there. A single-town feed can keep a venue-only listing through its source town.
 - A calendar that fails is logged as a warning, skipped, and named in the snapshot `failedSources` list so the page can show a quiet note. The build still succeeds.
 
 ## Gotchas
 
 - If no calendar can be read at all, the script exits without touching the snapshot, so the last good events stay. A real fault (broken parser, write error) exits with code 1 and also leaves the saved file alone.
-- The snapshot holds all local events found for today. The page shows the first three and puts the rest behind a "More today" toggle.
+- The snapshot holds all local events found for today and tomorrow. The page shows the first three for today, puts the rest behind "More today", and shows a short Tomorrow glance.
 - The GitHub workflow calls `npm run build --ignore-scripts` after its own fetch step, to stop the prebuild from fetching a second time.
 - The daily workflow does not commit or push the snapshot, because the file is ignored by git. Vercel runs `npm run build` itself on every deploy, which fetches fresh events in the prebuild step.
 - The Deploy workflow holds the only secret, `VERCEL_DEPLOY_HOOK_URL`. It passes the URL through an environment variable, never in logs, and has `permissions: {}`. If the hook fails or times out, the job fails and the last good Vercel deployment stays live.

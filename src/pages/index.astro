@@ -12,7 +12,7 @@ const dateLine = formatLongDate(buildDate);
 
 <Layout
   title="Today in Colfax"
-  description="A calm start page for Colfax, California: the date, sunrise and sunset, local weather, and what is on today."
+  description="A calm start page for Colfax, California: the date, sunrise and sunset, local weather, and what is on today and tomorrow."
 >
   <header class="masthead">
     <p class="eyebrow">Today in Colfax</p>
@@ -97,8 +97,10 @@ const dateLine = formatLongDate(buildDate);
     EMPTY_SNAPSHOT,
     EVENT_LINKS,
     combineEvents,
-    fetchTodaysEvents,
+    fetchEventsForDay,
+    nextDay,
     snapshotEvents,
+    snapshotTomorrowEvents,
     type EventsSnapshot,
     type LocalEvent,
   } from '../lib/events';
@@ -124,6 +126,7 @@ const dateLine = formatLongDate(buildDate);
 
   const now = new Date();
   const today = dayKey(now);
+  const tomorrow = nextDay(today);
 
   /* ---------- date and sun ---------- */
 
@@ -295,7 +298,7 @@ const dateLine = formatLongDate(buildDate);
 
   /* ---------- events ---------- */
 
-  function eventItem(event: LocalEvent): HTMLLIElement {
+  function eventItem(event: LocalEvent, compact = false): HTMLLIElement {
     const item = document.createElement('li');
     item.className = 'event';
 
@@ -326,7 +329,7 @@ const dateLine = formatLongDate(buildDate);
     meta.append(town, time);
     item.append(name, meta);
 
-    if (event.note) {
+    if (!compact && event.note) {
       const note = document.createElement('p');
       note.className = 'event-note';
       note.textContent = event.note;
@@ -336,11 +339,40 @@ const dateLine = formatLongDate(buildDate);
     return item;
   }
 
-  function eventList(events: LocalEvent[]): HTMLUListElement {
+  function eventList(events: LocalEvent[], compact = false): HTMLUListElement {
     const list = document.createElement('ul');
-    list.className = 'events';
-    for (const event of events) list.append(eventItem(event));
+    list.className = compact ? 'events tomorrow-events' : 'events';
+    for (const event of events) list.append(eventItem(event, compact));
     return list;
+  }
+
+  function moreEvents(label: string, events: LocalEvent[], compact = false): HTMLDetailsElement {
+    const more = document.createElement('details');
+    more.className = 'more-events';
+
+    const summary = document.createElement('summary');
+    summary.textContent = `${label} (${events.length})`;
+
+    more.append(summary, eventList(events, compact));
+    return more;
+  }
+
+  function paintTomorrow(container: HTMLElement, events: LocalEvent[]): void {
+    if (events.length === 0) return;
+
+    const section = document.createElement('div');
+    section.className = 'tomorrow';
+
+    const title = document.createElement('h3');
+    title.className = 'tomorrow-title';
+    title.textContent = 'Tomorrow';
+
+    section.append(title, eventList(events.slice(0, 3), true));
+
+    const rest = events.slice(3);
+    if (rest.length > 0) section.append(moreEvents('More tomorrow', rest, true));
+
+    container.append(section);
   }
 
   function paintEventFallback(container: HTMLElement): void {
@@ -396,60 +428,79 @@ const dateLine = formatLongDate(buildDate);
   async function loadEvents(): Promise<void> {
     const container = el('events-body');
     if (!container) return;
+    const body: HTMLElement = container;
 
     // Events saved by the build. They are used only when the build is for today.
     const saved = snapshotEvents(eventsSnapshot as EventsSnapshot, today);
-    const buildFailed =
+    const savedTomorrow = snapshotTomorrowEvents(eventsSnapshot as EventsSnapshot, today);
+    const failedSources =
       eventsSnapshot.day === today && Array.isArray(eventsSnapshot.failedSources)
-        ? eventsSnapshot.failedSources
+        ? [...eventsSnapshot.failedSources]
         : [];
 
-    let live: LocalEvent[] = [];
-    let failedSources: string[] = [];
-    try {
-      const result = await fetchTodaysEvents(today);
-      live = result.events;
-      failedSources = result.failedSources;
-    } catch {
-      failedSources = ['City of Colfax'];
+    let baseStamp = '';
+    let todayPainted = false;
+    let tomorrowReady = false;
+    let tomorrowEvents: LocalEvent[] = [];
+
+    function refreshStamp(): void {
+      if (todayPainted) setText('events-stamp', stampWithNote(baseStamp, failedSources));
     }
 
-    const allFailed = [...buildFailed, ...failedSources];
-    const events = combineEvents(saved, live);
+    function paintTomorrowWhenReady(): void {
+      if (!todayPainted || !tomorrowReady) return;
+      paintTomorrow(body, tomorrowEvents);
+    }
 
-    if (events.length > 0) {
-      container.textContent = '';
-      const list = eventList(events.slice(0, 3));
-      container.append(list);
+    function paintToday(live: LocalEvent[]): void {
+      const events = combineEvents(saved, live);
+      if (events.length > 0) {
+        body.textContent = '';
+        body.append(eventList(events.slice(0, 3)));
 
-      const rest = events.slice(3);
-      if (rest.length > 0) {
-        const more = document.createElement('details');
-        more.className = 'more-events';
-
-        const summary = document.createElement('summary');
-        summary.textContent = `More today (${rest.length})`;
-
-        more.append(summary, eventList(rest));
-        container.append(more);
+        const rest = events.slice(3);
+        if (rest.length > 0) body.append(moreEvents('More today', rest));
+        baseStamp = savedStamp(saved.length + savedTomorrow.length);
+      } else {
+        paintEventFallback(body);
+        baseStamp =
+          eventsSnapshot.day && eventsSnapshot.day !== today
+            ? `This build is for ${shortDay(eventsSnapshot.day)}. The links above always work.`
+            : failedSources.length > 0
+              ? 'The links above always work.'
+              : 'The calendars checked have nothing listed for today.';
       }
-
-      setText('events-stamp', stampWithNote(savedStamp(saved.length), allFailed));
-      return;
+      todayPainted = true;
+      refreshStamp();
+      paintTomorrowWhenReady();
     }
 
-    paintEventFallback(container);
-    setText(
-      'events-stamp',
-      stampWithNote(
-        eventsSnapshot.day && eventsSnapshot.day !== today
-          ? `This build is for ${shortDay(eventsSnapshot.day)}. The links above always work.`
-          : allFailed.length > 0
-            ? 'The links above always work.'
-            : 'The calendars checked have nothing listed for today.',
-        allFailed,
-      ),
+    const todayTask = fetchEventsForDay(today).then(
+      (result) => {
+        failedSources.push(...result.failedSources);
+        paintToday(result.events);
+      },
+      () => {
+        failedSources.push('City of Colfax');
+        paintToday([]);
+      },
     );
+
+    const tomorrowTask = fetchEventsForDay(tomorrow).then(
+      (result) => {
+        failedSources.push(...result.failedSources);
+        tomorrowEvents = combineEvents(savedTomorrow, result.events);
+        tomorrowReady = true;
+        refreshStamp();
+        paintTomorrowWhenReady();
+      },
+      () => {
+        failedSources.push('City of Colfax');
+        refreshStamp();
+      },
+    );
+
+    await Promise.allSettled([todayTask, tomorrowTask]);
   }
 
   void loadWeather();
