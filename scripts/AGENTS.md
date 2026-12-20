@@ -9,6 +9,7 @@ These Node scripts run at build time, not in the browser. `fetch-events.mjs` rea
 | File | Owns |
 |---|---|
 | `scripts/fetch-events.mjs` | Reads iCalendar and RSS feeds and the techporch.org events index, filters to local places, writes the snapshot |
+| `scripts/check-place-rules.mjs` | Checks that the shared place and town rules match between `fetch-events.mjs` and `src/lib/events.ts` |
 | `scripts/morning.mjs` | Local refresh and build for a Windows task, writes `logs/morning.log` (kept to 400 lines) |
 | `.github/workflows/daily-events.yml` | Daily run at 14:00 UTC (about 6 or 7 am in Colfax), fetches and builds only, commits and deploys nothing |
 | `.github/workflows/deploy.yml` | Calls the Vercel deploy hook on push to `main`, after a successful Daily events run, and on manual dispatch |
@@ -20,7 +21,7 @@ These Node scripts run at build time, not in the browser. `fetch-events.mjs` rea
 - Fetch scripts use Node built ins only, no dependencies. Log lines start with `[events]`.
 - Sources live in the `SOURCES` array. Each has a `calendar` page URL. An iCalendar feed uses `kind: 'ics'`, an RSS events feed uses `kind: 'rss'`, and the county events index uses `kind: 'index'` with a `hosts` filter for Miners Foundry and the Center for the Arts. Events save `sourceName` and `sourceUrl` so the page can link to the calendar when the event has no direct link.
 - All dates go through `pacificParts` or `pacificDay` so they read in Colfax time. A date with no time is a Colfax day, not UTC midnight.
-- The town, nearby place, closure and routine patterns match `src/lib/events.ts`. Change both files together.
+- The town, nearby place, closure and routine patterns match `src/lib/events.ts`. Change both files together and run `npm run check:places`.
 - All iCalendar events use Trumba's `City / Town / Region` field for the town when it is present. Go Nevada County and KNCO cover the whole region, so their events also use that field, or the venue address, for the local place check. A missing or unknown place is dropped there. A single-town feed can keep a venue-only listing through its source town.
 - A calendar that fails is logged as a warning, skipped, and named in the snapshot `failedSources` list so the page can show a quiet note. The build still succeeds.
 
