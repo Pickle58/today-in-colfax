@@ -8,7 +8,7 @@ These Node scripts run at build time, not in the browser. `fetch-events.mjs` rea
 
 | File | Owns |
 |---|---|
-| `scripts/fetch-events.mjs` | Reads iCalendar feeds and the techporch.org events index, filters to local places, writes the snapshot |
+| `scripts/fetch-events.mjs` | Reads iCalendar and RSS feeds and the techporch.org events index, filters to local places, writes the snapshot |
 | `scripts/morning.mjs` | Local refresh and build for a Windows task, writes `logs/morning.log` (kept to 400 lines) |
 | `.github/workflows/daily-events.yml` | Daily run at 14:00 UTC (about 6 or 7 am in Colfax), fetches and builds only, commits and deploys nothing |
 | `.github/workflows/deploy.yml` | Calls the Vercel deploy hook on push to `main`, after a successful Daily events run, and on manual dispatch |
@@ -18,10 +18,10 @@ These Node scripts run at build time, not in the browser. `fetch-events.mjs` rea
 ## Conventions
 
 - Fetch scripts use Node built ins only, no dependencies. Log lines start with `[events]`.
-- Sources live in the `SOURCES` array. An iCalendar feed uses `kind: 'ics'`; the county events index uses `kind: 'index'` with a `hosts` filter for Miners Foundry and the Center for the Arts.
+- Sources live in the `SOURCES` array. An iCalendar feed uses `kind: 'ics'`, an RSS events feed uses `kind: 'rss'`, and the county events index uses `kind: 'index'` with a `hosts` filter for Miners Foundry and the Center for the Arts.
 - All dates go through `pacificParts` or `pacificDay` so they read in Colfax time. A date with no time is a Colfax day, not UTC midnight.
 - The town, nearby place, closure and routine patterns match `src/lib/events.ts`. Change both files together.
-- A calendar that fails is logged as a warning and skipped. The build still succeeds.
+- A calendar that fails is logged as a warning, skipped, and named in the snapshot `failedSources` list so the page can show a quiet note. The build still succeeds.
 
 ## Gotchas
 

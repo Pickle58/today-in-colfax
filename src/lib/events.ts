@@ -51,6 +51,7 @@ export type EventsSnapshot = {
   generatedAt: string | null;
   day: string | null;
   sources: string[];
+  failedSources?: string[];
   events: SnapshotEvent[];
 };
 
@@ -59,6 +60,7 @@ export const EMPTY_SNAPSHOT: EventsSnapshot = {
   generatedAt: null,
   day: null,
   sources: [],
+  failedSources: [],
   events: [],
 };
 

@@ -372,12 +372,19 @@ const dateLine = formatLongDate(buildDate);
 
   function savedStamp(savedCount: number): string {
     if (savedCount > 0) {
-      return 'County, library and Grass Valley calendars from this build, plus the live Colfax calendar.';
+      return 'Local calendars from this build, plus the live Colfax calendar.';
     }
     if (eventsSnapshot.day && eventsSnapshot.day !== today) {
       return `Live Colfax calendar. This build is for ${shortDay(eventsSnapshot.day)}.`;
     }
     return 'Live Colfax calendar.';
+  }
+
+  function stampWithNote(base: string, failed: string[]): string {
+    const names = [...new Set(failed)];
+    return names.length
+      ? `${base} Some calendars could not be checked: ${names.join(', ')}.`
+      : base;
   }
 
   async function loadEvents(): Promise<void> {
@@ -386,17 +393,22 @@ const dateLine = formatLongDate(buildDate);
 
     // Events saved by the build. They are used only when the build is for today.
     const saved = snapshotEvents(eventsSnapshot as EventsSnapshot, today);
+    const buildFailed =
+      eventsSnapshot.day === today && Array.isArray(eventsSnapshot.failedSources)
+        ? eventsSnapshot.failedSources
+        : [];
 
     let live: LocalEvent[] = [];
-    let failedSources = 0;
+    let failedSources: string[] = [];
     try {
       const result = await fetchTodaysEvents(today);
       live = result.events;
-      failedSources = result.failedSources.length;
+      failedSources = result.failedSources;
     } catch {
-      failedSources = 1;
+      failedSources = ['City of Colfax'];
     }
 
+    const allFailed = [...buildFailed, ...failedSources];
     const events = combineEvents(saved, live).slice(0, 3);
 
     if (events.length > 0) {
@@ -405,18 +417,21 @@ const dateLine = formatLongDate(buildDate);
       list.className = 'events';
       for (const event of events) list.append(eventItem(event));
       container.append(list);
-      setText('events-stamp', savedStamp(saved.length));
+      setText('events-stamp', stampWithNote(savedStamp(saved.length), allFailed));
       return;
     }
 
     paintEventFallback(container);
     setText(
       'events-stamp',
-      eventsSnapshot.day && eventsSnapshot.day !== today
-        ? `This build is for ${shortDay(eventsSnapshot.day)}. The links above always work.`
-        : failedSources > 0
-          ? 'Some calendars block browser access. The links above always work.'
-          : 'The calendars checked have nothing listed for today.',
+      stampWithNote(
+        eventsSnapshot.day && eventsSnapshot.day !== today
+          ? `This build is for ${shortDay(eventsSnapshot.day)}. The links above always work.`
+          : allFailed.length > 0
+            ? 'The links above always work.'
+            : 'The calendars checked have nothing listed for today.',
+        allFailed,
+      ),
     );
   }
 

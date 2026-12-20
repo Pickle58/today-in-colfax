@@ -92,13 +92,17 @@ and click "Run workflow". Only one run happens at a time.
 ## How the events work
 
 - At build time: Nevada County, Nevada County Library, Grass Valley Downtown,
-  and Miners Foundry plus the Center for the Arts. Miners Foundry and the Center
-  do not allow a build server to read their own pages, so their events are
-  taken from the public county events index at techporch.org and filtered to
-  those venues.
+  Go Nevada County, KNCO community calendar, City of Grass Valley, City of
+  Nevada City events, Nevada Theatre, and Miners Foundry plus the Center for
+  the Arts. Miners Foundry and the Center do not allow a build server to read
+  their own pages, so their events are taken from the public county events
+  index at techporch.org and filtered to those venues.
 - On every visit: the City of Colfax calendar, read in the browser.
 - Saved events are shown only when the build is for today. An older page shows
   no saved events, so a stale event is never shown as today's.
+- If a calendar fails during the build or a live check fails, the page still
+  shows other events and adds a quiet line under the events card naming the
+  calendars it could not check.
 - If nothing can be read, the page shows a calm message and links to local
   calendars to check.
 
