@@ -110,8 +110,9 @@ last saved events stay in the file. A broken feed never erases today's events.
 ```
 astro.config.mjs          Astro config (static site)
 package.json              scripts and dependencies
+public/                   favicon, app icons, manifest, and link preview image
 src/pages/index.astro     the page, markup and browser script
-src/layouts/Layout.astro  shared HTML shell
+src/layouts/Layout.astro  shared HTML shell and link preview tags
 src/styles/global.css     all styling, light and dark
 src/lib/sun.ts            sunrise and sunset, always in Colfax time
 src/lib/weather.ts        Open-Meteo weather and forecast

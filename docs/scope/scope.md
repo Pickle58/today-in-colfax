@@ -15,8 +15,8 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | B | Weather card | Existing | existing |
 | C | Today's events card | Existing | existing |
 | D | Morning event refresh | Existing | existing |
-| 1 | Live site and deploy | Slice 1 | in-progress |
-| 2 | Favicon and link preview | Slice 2 | planned |
+| 1 | Live site and deploy | Slice 1 | done |
+| 2 | Favicon and link preview | Slice 2 | in-progress |
 
 ## Existing
 
@@ -30,11 +30,11 @@ Current conditions, a short forecast, and nearby town lines from Open-Meteo, loa
 Up to three real events for today from the saved build data and the live Colfax calendar, with calm fallback links. code in `src/lib/events.ts`, `scripts/fetch-events.mjs`, `src/pages/index.astro`
 
 ### D. Morning event refresh · existing
-Daily GitHub workflow that fetches the calendars, builds the site, and commits the new events file. code in `.github/workflows/daily-events.yml`, `scripts/fetch-events.mjs`, `scripts/morning.mjs`
+Daily GitHub workflow that fetches the calendars and builds the site as a health check, then the Deploy workflow asks Vercel to publish a fresh build. code in `.github/workflows/daily-events.yml`, `.github/workflows/deploy.yml`, `scripts/fetch-events.mjs`, `scripts/morning.mjs`
 
 ## Slice 1: Live site and deploy
 
-### 1. Live site and deploy · in-progress
+### 1. Live site and deploy · done
 The current page online at a free public HTTPS address. Every push to main deploys, and the morning events run deploys its fresh build too.
 **Done when:** the page is reachable at a public HTTPS URL with today's date, weather and events working; a push to main updates the live site; the morning workflow deploys after its commit; a failed deploy leaves the last good site up.
 spec [0001](../specs/0001-live-site-and-deploy.md) · code in `vercel.json`, `.github/workflows/deploy.yml`, `.github/workflows/daily-events.yml`
@@ -44,14 +44,21 @@ spec [0001](../specs/0001-live-site-and-deploy.md) · code in `vercel.json`, `.g
   - [x] Deploy workflow with push, after daily run, and manual triggers (AC-2, AC-3, AC-5, AC-7)
   - [x] Daily events drops the save step and keeps fetch and build only (AC-3, AC-8)
   - [x] README and `scripts/AGENTS.md` deploy and recovery docs (AC-8)
-- [ ] Verify it: /check verify live site and deploy
+- [x] Verify it: /check verify live site and deploy
+- [ ] Known gap: the failed Vercel build case (AC-5) was not exercised. Test it safely outside production, or accept the gap.
 
 ## Slice 2: Favicon and link preview
 
-### 2. Favicon and link preview · needs a decision
+### 2. Favicon and link preview · in-progress
 A proper icon and link preview so a shared link looks finished and reads well in chat and search.
 **Done when:** the site serves a favicon and a home screen icon, a shared link shows the right title, description and preview image, and no icon request fails.
-- [ ] Design it (spec): `/architect favicon and link preview`
+spec [0002](../specs/0002-favicon-and-link-preview.md) · code in `public/`, `src/layouts/Layout.astro`
+- [x] Design it (spec): `/architect favicon and link preview`
+- [x] Build it: /develop favicon and link preview
+  - [x] Add favicon, home screen icons, and manifest (AC-1, AC-3, AC-4)
+  - [x] Add title, description, preview image, and social tags (AC-2)
+  - [x] Update README files list (AC-4)
+- [x] Verify it: /check verify favicon and link preview
 
 ## Deferred
 

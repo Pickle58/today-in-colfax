@@ -1,7 +1,7 @@
 # 0001. Live site and deploy
 
 **Date**: 2026-12-20
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 
@@ -262,6 +262,7 @@ The build follows the project's Tracer Bullet approach: get one real deployment 
 
 ## Follow-up
 
+- [ ] AC-5 failed Vercel build case was not exercised during verify, because testing it on the live project could risk production. Test a failed build safely outside production, or accept the gap.
 - [ ] Connect the Vercel MCP server in your MCP client settings (`https://mcp.vercel.com`, sign in with OAuth) so the agent can read projects, deployments, and build logs; its tools appear automatically once connected.
-- [ ] Root `AGENTS.md` needs four small updates (for `/sync` or the owner): change the specs line ("none yet") to point at this spec; note beside the no keys and no accounts rule that the deploy pipeline holds one GitHub secret for the Vercel deploy hook; add one `## Agent skills` bullet per installed Vercel skill with its location (`deploy-to-vercel` and `vercel-cli-with-tokens` from `vercel-labs/agent-skills`, `vercel-cli` from `vercel/vercel`, installed in `.agents/skills/` and symlinked in `.claude/skills/`); and add the compact `MCP servers:` line when the Vercel MCP server is connected.
-- [ ] Scope feature D still says the morning workflow commits the new events file; run `/sync` after this ships to reconcile that line with the fetch and build role.
+- [x] Root `AGENTS.md` needs four small updates (for `/sync` or the owner): change the specs line ("none yet") to point at this spec; note beside the no keys and no accounts rule that the deploy pipeline holds one GitHub secret for the Vercel deploy hook; add one `## Agent skills` bullet per installed Vercel skill with its location (`deploy-to-vercel` and `vercel-cli-with-tokens` from `vercel-labs/agent-skills`, `vercel-cli` from `vercel/vercel`, installed in `.agents/skills/` and symlinked in `.claude/skills/`); and add the compact `MCP servers:` line when the Vercel MCP server is connected.
+- [x] Scope feature D still says the morning workflow commits the new events file; run `/sync` after this ships to reconcile that line with the fetch and build role.
