@@ -52,9 +52,17 @@ Either file means the project is linked. Check for both.
 
 ## Step 2: Choose a Deploy Method
 
-### Linked (`.vercel/` exists) + has git remote → Git Push
+### Linked (`.vercel/` exists) + has git remote + Git integration verified → Git Push
 
-This is the ideal state. The project is linked and has git integration.
+This is the ideal state. The project is linked and connected to its Git repository in Vercel.
+
+**Verify the Git integration first.** A local `.vercel/` link and an `origin` remote do not prove the project is connected to Git in Vercel. Inspect the project and check the `repository` field:
+
+```bash
+vercel project inspect --scope <team-slug> --json
+```
+
+If there is no `repository` field, or it does not match the `origin` remote, the project is not connected to Git. A push will not trigger a Vercel build; use the CLI deploy method below instead.
 
 1. **Ask the user before pushing.** Never push without explicit approval:
    ```
@@ -70,20 +78,19 @@ This is the ideal state. The project is linked and has git integration.
    ```
    Vercel automatically builds from the push. Non-production branches get preview deployments; the production branch (usually `main`) gets a production deployment.
 
-3. **Retrieve the preview URL.** If the CLI is authenticated:
+3. **Retrieve the preview URL for the pushed commit.** If the CLI is authenticated:
    ```bash
-   sleep 5
-   vercel ls --format json
+   vercel ls --format json --scope <team-slug>
    ```
-   The JSON output has a `deployments` array. Find the latest entry — its `url` field is the preview URL.
+   The JSON output has a `deployments` array. Choose the entry whose `name` matches the Vercel project and whose `meta.githubCommitSha` matches the pushed commit (`git rev-parse HEAD`). Do not assume the first entry is yours: other projects and commits share the team. If the entry is not there yet, wait a few seconds and check again. If it is still not available, tell the user the deployment is not available yet; do not report an unrelated deployment's URL.
 
    If the CLI is not authenticated, tell the user to check the Vercel dashboard or the commit status checks on their git provider for the preview URL.
 
 ---
 
-### Linked (`.vercel/` exists) + no git remote → `vercel deploy`
+### Linked (`.vercel/` exists) + no git remote or no Git integration → `vercel deploy`
 
-The project is linked but there's no git repo. Deploy directly with the CLI.
+The project is linked, but there is no git repo or the project is not connected to Git in Vercel. Deploy directly with the CLI.
 
 ```bash
 vercel deploy [path] -y --no-wait
@@ -111,7 +118,7 @@ The CLI is working but the project isn't linked yet. This is the opportunity to 
 2. **Once a team is selected, proceed directly to linking.** Tell the user what will happen but do not ask for separate confirmation:
    ```
    Linking this project to <team name> on Vercel. This will create a Vercel
-   project to deploy to and enable automatic deployments on future git pushes.
+   project to deploy to. It does not by itself connect Git-push deploys.
    ```
 
 3. **If a git remote exists**, use repo-based linking with the selected team scope:
@@ -127,8 +134,8 @@ The CLI is working but the project isn't linked yet. This is the opportunity to 
    This prompts the user to select or create a project. It creates `.vercel/project.json`.
 
 4. **Then deploy using the best available method:**
-   - If a git remote exists → commit and push (see git push method above)
-   - If no git remote → `vercel deploy [path] -y --no-wait --scope <team-slug>`, then `vercel inspect <url>` to check status
+   - If a git remote exists and the link confirms Git integration → commit and push (see git push method above)
+   - If no git remote or no Git integration → `vercel deploy [path] -y --no-wait --scope <team-slug>`, then `vercel inspect <url>` to check status
 
 ---
 
@@ -155,7 +162,7 @@ The Vercel CLI isn't set up at all.
    vercel link --scope <team-slug>          # if no git remote
    ```
 
-5. **Deploy** using the best available method (git push if remote exists, otherwise `vercel deploy -y --no-wait --scope <team-slug>`, then `vercel inspect <url>` to check status).
+5. **Deploy** using the best available method (git push if a git remote exists and the project has Git integration, otherwise `vercel deploy -y --no-wait --scope <team-slug>`, then `vercel inspect <url>` to check status).
 
 ---
 
@@ -193,7 +200,7 @@ Check whether the CLI is logged in with `vercel whoami`. If it is, follow Step 2
 
 Always show the user the deployment URL.
 
-- **Git push:** Use `vercel ls --format json` to find the preview URL. If the CLI isn't authenticated, tell the user to check the Vercel dashboard or commit status checks.
+- **Git push:** Use `vercel ls --format json --scope <team-slug>` to find the deployment for the project and pushed commit (match `name` and `meta.githubCommitSha`). If the CLI isn't authenticated, tell the user to check the Vercel dashboard or commit status checks.
 - **CLI deploy:** Show the URL returned by `vercel deploy --no-wait`. Use `vercel inspect <url>` to check build status and report it to the user.
 - **No-auth fallback:** Show the deployment URL, the claim URL, and the expiry the CLI printed.
 

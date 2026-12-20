@@ -14,38 +14,54 @@ Deploy and manage projects on Vercel using the CLI with token-based authenticati
 
 Before running any Vercel CLI commands, identify where the token is coming from. Work through these scenarios in order:
 
+Never print a token value in tool output. Check that it exists, or load it into the environment, without echoing it.
+
+Define this helper to read one value from `.env` without printing it. It removes surrounding quotes and keeps the inner value intact:
+```bash
+dotenv_get() {
+  local key="$1" value
+  value=$(grep -m1 "^[[:space:]]*${key}=" .env 2>/dev/null | cut -d= -f2-) || return 1
+  value=${value%$'\r'}
+  case "$value" in
+    \"*\") value=${value#\"}; value=${value%\"} ;;
+    \'*\') value=${value#\'}; value=${value%\'} ;;
+  esac
+  printf '%s' "$value"
+}
+```
+
 ### A) `VERCEL_TOKEN` is already set in the environment
 
 ```bash
-printenv VERCEL_TOKEN
+[ -n "${VERCEL_TOKEN:-}" ] && echo "VERCEL_TOKEN is set" || echo "VERCEL_TOKEN is not set"
 ```
 
-If this returns a value, you're ready. Skip to Step 2.
+If it is set, you're ready. Skip to Step 2. Do not print its value.
 
 ### B) Token is in a `.env` file under `VERCEL_TOKEN`
 
 ```bash
-grep '^VERCEL_TOKEN=' .env 2>/dev/null
+grep -qE '^[[:space:]]*VERCEL_TOKEN=' .env 2>/dev/null && echo "VERCEL_TOKEN found in .env" || echo "VERCEL_TOKEN not found in .env"
 ```
 
-If found, export it:
+If found, export it without printing it:
 
 ```bash
-export VERCEL_TOKEN=$(grep '^VERCEL_TOKEN=' .env | cut -d= -f2-)
+export VERCEL_TOKEN="$(dotenv_get VERCEL_TOKEN)"
 ```
 
 ### C) Token is in a `.env` file under a different name
 
-Look for any variable that looks like a Vercel token (Vercel tokens typically start with `vca_`):
+List only the variable names that look like a Vercel token (Vercel tokens typically start with `vca_`), without printing values:
 
 ```bash
-grep -i 'vercel' .env 2>/dev/null
+grep -iE '^[[:space:]]*[A-Za-z_][A-Za-z0-9_]*vercel[A-Za-z0-9_]*=' .env 2>/dev/null | cut -d= -f1
 ```
 
-Inspect the output to identify which variable holds the token, then export it as `VERCEL_TOKEN`:
+Inspect the names to identify which variable holds the token, then export it as `VERCEL_TOKEN` without printing it:
 
 ```bash
-export VERCEL_TOKEN=$(grep '^<VARIABLE_NAME>=' .env | cut -d= -f2-)
+export VERCEL_TOKEN="$(dotenv_get <VARIABLE_NAME>)"
 ```
 
 ### D) No token found — ask the user
@@ -175,7 +191,13 @@ If the project is already linked, check `orgId` in `.vercel/project.json` or `.v
 
 #### Deploy after linking
 
-**A) Git Push Deploy — has git remote (preferred)**
+**A) Git Push Deploy — has git remote and verified Git integration (preferred)**
+
+A local `.vercel/` link and an `origin` remote do not prove the project is connected to Git in Vercel. Check for a `repository` field first:
+```bash
+vercel project inspect <project-name> --scope <team-slug> --json
+```
+If there is no `repository` field, or it does not match the `origin` remote, use the CLI deploy below instead. A push will not trigger a build.
 
 Git pushes trigger automatic Vercel deployments.
 
@@ -187,14 +209,13 @@ Git pushes trigger automatic Vercel deployments.
    git push
    ```
 3. Vercel builds automatically. Non-production branches get preview deployments.
-4. Retrieve the deployment URL:
+4. Retrieve the deployment URL for the pushed commit:
    ```bash
-   sleep 5
    vercel ls --format json --scope <team-slug>
    ```
-   Find the latest entry in the `deployments` array.
+   In the `deployments` array, choose the entry whose `name` matches the project and whose `meta.githubCommitSha` matches the pushed commit (`git rev-parse HEAD`). Wait and check again if it is not there yet; if it is still missing, report that the deployment is not available yet.
 
-**B) CLI Deploy — no git remote**
+**B) CLI Deploy — no git remote or no Git integration**
 
 ```bash
 vercel deploy --scope <team-slug> -y --no-wait
@@ -217,7 +238,7 @@ vercel inspect <deployment-url>
    ```bash
    vercel link --repo --scope <team-slug> -y
    ```
-3. Deploy via git push (if you have push access) or CLI deploy.
+3. Deploy via git push (if you have push access and the project has Git integration) or CLI deploy.
 
 ### About `.vercel/` Directory
 
@@ -311,11 +332,11 @@ Full details: https://vercel.com/docs/plans/pro-plan
 
 ### Token not found
 
-Check the environment and any `.env` files present:
+Check the environment and any `.env` files present, without printing secret values:
 
 ```bash
-printenv | grep -i vercel
-grep -i vercel .env 2>/dev/null
+printenv | grep -i '^vercel' | cut -d= -f1
+grep -iE '^[[:space:]]*[A-Za-z_][A-Za-z0-9_]*vercel[A-Za-z0-9_]*=' .env 2>/dev/null | cut -d= -f1
 ```
 
 ### Authentication error

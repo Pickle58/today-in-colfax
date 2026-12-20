@@ -38,7 +38,7 @@ With these extensions: `.js`, `.cjs`, `.mjs`, `.ts`, `.cts`, `.mts`
 
 The preferred entrypoint filename is `server.ts`. The file must import the framework (`import express from 'express'`, `import { Hono } from 'hono'`, etc.).
 
-We recommend using `export default` for the app instance, but calling `.listen()` also works.
+We recommend using `export default` for the app instance, but calling `.listen()` also works for most frameworks. Elysia is the exception: Vercel does not support `app.listen()` for Elysia, so Elysia apps must export the app instance.
 
 ## Minimal Express App
 

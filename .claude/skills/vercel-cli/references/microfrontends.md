@@ -1,6 +1,6 @@
 # Microfrontends
 
-The default app owns `microfrontends.json` and serves unmatched requests. Child apps deploy independently, but routing configuration changes take effect only after deploying the default app to production.
+The default app owns `microfrontends.json` and serves unmatched requests. Child apps deploy independently. Routing configuration changes can be tested in Preview before that deployment, but they take effect in production only after deploying the default app to production.
 
 Inspect group membership before changing it. Removing a child requires removing its configuration entry too; otherwise the next default-app deployment can retain broken routing. The default app must be changed in the dashboard before removing that project from the group.
 
