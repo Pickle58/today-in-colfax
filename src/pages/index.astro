@@ -51,7 +51,7 @@ const dateLine = formatLongDate(buildDate);
     </section>
 
     <section class="card" aria-labelledby="events-title">
-      <h2 class="section-title" id="events-title">Three things on today</h2>
+      <h2 class="section-title" id="events-title">What's on today</h2>
       <div id="events-body" aria-live="polite">
         <p class="fallback">Looking for events today…</p>
       </div>
@@ -78,9 +78,8 @@ const dateLine = formatLongDate(buildDate);
     </p>
     <p>
       Times are Pacific time. Events come from public local calendars, with no key and no account.
-      The county, library and Grass Valley calendars are read when the page is built. The Colfax
-      calendar is read on every visit. Some town calendars block browsers, so the page may show the
-      calendar links instead.
+      Local calendars are read when the page is built. The Colfax calendar is read on every
+      visit. Some town calendars block browsers, so the page may show the calendar links instead.
     </p>
   </footer>
 </Layout>
@@ -337,6 +336,13 @@ const dateLine = formatLongDate(buildDate);
     return item;
   }
 
+  function eventList(events: LocalEvent[]): HTMLUListElement {
+    const list = document.createElement('ul');
+    list.className = 'events';
+    for (const event of events) list.append(eventItem(event));
+    return list;
+  }
+
   function paintEventFallback(container: HTMLElement): void {
     container.textContent = '';
 
@@ -409,14 +415,25 @@ const dateLine = formatLongDate(buildDate);
     }
 
     const allFailed = [...buildFailed, ...failedSources];
-    const events = combineEvents(saved, live).slice(0, 3);
+    const events = combineEvents(saved, live);
 
     if (events.length > 0) {
       container.textContent = '';
-      const list = document.createElement('ul');
-      list.className = 'events';
-      for (const event of events) list.append(eventItem(event));
+      const list = eventList(events.slice(0, 3));
       container.append(list);
+
+      const rest = events.slice(3);
+      if (rest.length > 0) {
+        const more = document.createElement('details');
+        more.className = 'more-events';
+
+        const summary = document.createElement('summary');
+        summary.textContent = `More today (${rest.length})`;
+
+        more.append(summary, eventList(rest));
+        container.append(more);
+      }
+
       setText('events-stamp', stampWithNote(savedStamp(saved.length), allFailed));
       return;
     }

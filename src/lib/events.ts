@@ -365,13 +365,10 @@ async function readSource(source: Source, today: string): Promise<RawEvent[]> {
 }
 
 /**
- * Find up to `limit` real events for today. Never throws.
+ * Find all real events for today. Never throws.
  * A source that fails is reported by name, not hidden.
  */
-export async function fetchTodaysEvents(
-  today: string,
-  limit = 3,
-): Promise<EventFetchResult> {
+export async function fetchTodaysEvents(today: string): Promise<EventFetchResult> {
   const list = sources(today);
   const results = await Promise.allSettled(list.map((source) => readSource(source, today)));
 
@@ -390,7 +387,7 @@ export async function fetchTodaysEvents(
   }
 
   return {
-    events: combineEvents(resolved).slice(0, limit),
+    events: combineEvents(resolved),
     failedSources,
   };
 }

@@ -34,7 +34,6 @@ import { fileURLToPath } from 'node:url';
 
 const TZ = 'America/Los_Angeles';
 const OUT = resolve(dirname(fileURLToPath(import.meta.url)), '../src/data/events-snapshot.json');
-const LIMIT = 12;
 
 const CALENDAR_TIMEOUT_MS = 30_000;
 const RETRY_TIMEOUT_MS = 60_000;
@@ -593,7 +592,6 @@ async function main() {
       return true;
     })
     .sort((a, b) => tier(a) - tier(b) || a.sortMinutes - b.sortMinutes)
-    .slice(0, LIMIT)
     .map(({ title, town, timeLabel, note, url, sortMinutes, routine }) => ({
       title,
       town: town || 'Nevada County',
