@@ -1,7 +1,7 @@
 # 0002. Favicon and link preview
 
 **Date**: 2026-12-20
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 

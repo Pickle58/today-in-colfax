@@ -16,7 +16,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | C | Today's events card | Existing | existing |
 | D | Morning event refresh | Existing | existing |
 | 1 | Live site and deploy | Slice 1 | done |
-| 2 | Favicon and link preview | Slice 2 | in-progress |
+| 2 | Favicon and link preview | Slice 2 | done |
 
 ## Existing
 
@@ -49,7 +49,7 @@ spec [0001](../specs/0001-live-site-and-deploy.md) · code in `vercel.json`, `.g
 
 ## Slice 2: Favicon and link preview
 
-### 2. Favicon and link preview · in-progress
+### 2. Favicon and link preview · done
 A proper icon and link preview so a shared link looks finished and reads well in chat and search.
 **Done when:** the site serves a favicon and a home screen icon, a shared link shows the right title, description and preview image, and no icon request fails.
 spec [0002](../specs/0002-favicon-and-link-preview.md) · code in `public/`, `src/layouts/Layout.astro`
