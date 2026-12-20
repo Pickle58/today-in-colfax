@@ -1,5 +1,6 @@
 /**
- * Local events for today, in Colfax, Grass Valley and Nevada City.
+ * Local events for today, tomorrow and this weekend, in Colfax, Grass Valley
+ * and Nevada City.
  *
  * There is no free events API for this area, so this module reads public
  * local calendars. Every network call, every parser and every fallback link
@@ -22,6 +23,8 @@ export type LocalEvent = {
   /** Calendar the event came from, for events with no direct link. */
   sourceName: string;
   sourceUrl: string | null;
+  /** YYYY-MM-DD day for events in a multi-day glance. */
+  day?: string;
   /** Minutes after midnight, for sorting. All-day events sort last. */
   sortMinutes: number;
   townRank: number;
@@ -39,6 +42,8 @@ export type EventLink = { label: string; url: string };
 
 /** One event as saved by the build script. */
 export type SnapshotEvent = {
+  /** YYYY-MM-DD day, saved for the weekend glance. */
+  day?: string;
   title: string;
   town: string;
   timeLabel: string;
@@ -60,6 +65,7 @@ export type EventsSnapshot = {
   failedSources?: string[];
   events: SnapshotEvent[];
   tomorrowEvents?: SnapshotEvent[];
+  weekendEvents?: SnapshotEvent[];
 };
 
 /** An empty snapshot, used when the build has not written one yet. */
@@ -71,6 +77,7 @@ export const EMPTY_SNAPSHOT: EventsSnapshot = {
   failedSources: [],
   events: [],
   tomorrowEvents: [],
+  weekendEvents: [],
 };
 
 /** Calendars James can check by hand. Always shown when no event is found. */
@@ -234,11 +241,24 @@ function townRank(town: string): number {
   return index === -1 ? 3 : index;
 }
 
+function addDays(day: string, days: number): string {
+  const [year, month, date] = day.split('-').map(Number);
+  const next = new Date(Date.UTC(year, month - 1, date + days));
+  return `${next.getUTCFullYear()}-${pad(next.getUTCMonth() + 1)}-${pad(next.getUTCDate())}`;
+}
+
 /** The next YYYY-MM-DD day after a Colfax day key. */
 export function nextDay(day: string): string {
-  const [year, month, date] = day.split('-').map(Number);
-  const next = new Date(Date.UTC(year, month - 1, date + 1));
-  return `${next.getUTCFullYear()}-${pad(next.getUTCMonth() + 1)}-${pad(next.getUTCDate())}`;
+  return addDays(day, 1);
+}
+
+/** Weekend days after tomorrow: Saturday and Sunday, or just Sunday on Friday. */
+export function weekendDays(today: string): string[] {
+  const dow = new Date(`${today}T00:00:00Z`).getUTCDay();
+  if (dow === 0 || dow === 6) return [];
+  const saturday = addDays(today, 6 - dow);
+  const tomorrow = addDays(today, 1);
+  return [saturday, addDays(saturday, 1)].filter((day) => day > tomorrow);
 }
 
 function savedEvents(list: SnapshotEvent[]): LocalEvent[] {
@@ -257,6 +277,7 @@ function savedEvents(list: SnapshotEvent[]): LocalEvent[] {
       url: saved.url ? String(saved.url) : null,
       sourceName: String(saved.sourceName ?? '').trim(),
       sourceUrl: saved.sourceUrl ? String(saved.sourceUrl) : null,
+      day: typeof saved.day === 'string' ? saved.day : undefined,
       sortMinutes: Number.isFinite(saved.sortMinutes) ? Number(saved.sortMinutes) : 24 * 60,
       townRank: townRank(town),
       // Saved by the build from the full text. Older files have no flag.
@@ -290,6 +311,14 @@ export function snapshotTomorrowEvents(snapshot: EventsSnapshot, today: string):
     return [];
   }
   return savedEvents(snapshot.tomorrowEvents);
+}
+
+/** Saved weekend events, only when the snapshot is for today. */
+export function snapshotWeekendEvents(snapshot: EventsSnapshot, today: string): LocalEvent[] {
+  if (!snapshot || snapshot.day !== today || !Array.isArray(snapshot.weekendEvents)) return [];
+  const days = weekendDays(today);
+  if (days.length === 0) return [];
+  return savedEvents(snapshot.weekendEvents.filter((event) => days.includes(event.day ?? '')));
 }
 
 /** Join event lists, drop repeats, and put the day in time order. */
@@ -431,7 +460,7 @@ export async function fetchEventsForDay(day: string): Promise<EventFetchResult> 
   const resolved: LocalEvent[] = [];
   for (const raw of found) {
     const event = buildEvent(raw);
-    if (event) resolved.push(event);
+    if (event) resolved.push({ ...event, day });
   }
 
   return {

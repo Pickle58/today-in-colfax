@@ -303,13 +303,14 @@ a:hover {
   margin-bottom: 0.7rem;
 }
 
-.tomorrow {
+.tomorrow,
+.weekend {
   margin-top: 1rem;
   padding-top: 0.85rem;
   border-top: 1px solid var(--line);
 }
 
-.tomorrow-title {
+.glance-title {
   margin: 0 0 0.55rem;
   font-size: 0.72rem;
   font-weight: 700;

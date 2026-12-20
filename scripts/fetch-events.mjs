@@ -14,10 +14,10 @@
  *    Their own sites block a build server (Cloudflare) or send an empty
  *    page, so the index is the only way to read them.
  *
- * The script keeps the events for the build day and the next day in Colfax
- * time and writes src/data/events-snapshot.json. The page shows them while the
- * build is still for "today", and falls back to the live Colfax calendar and
- * the calendar links when the page gets old.
+ * The script keeps the events for the build day, the next day, and the weekend
+ * days after tomorrow in Colfax time and writes src/data/events-snapshot.json.
+ * The page shows them while the build is still for "today", and falls back to
+ * the live Colfax calendar and the calendar links when the page gets old.
  *
  * Closure notices are dropped. Weekly repeats and long runs are kept, but put
  * after one-time events, so they do not take the three places on the page.
@@ -167,6 +167,15 @@ function addDays(dayKey, days) {
   const [year, month, day] = dayKey.split('-').map(Number);
   const date = new Date(Date.UTC(year, month - 1, day + days));
   return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
+}
+
+/** Weekend days after tomorrow: Saturday and Sunday, or just Sunday on Friday. */
+function weekendDays(today) {
+  const dow = new Date(`${today}T00:00:00Z`).getUTCDay();
+  if (dow === 0 || dow === 6) return [];
+  const saturday = addDays(today, 6 - dow);
+  const tomorrow = addDays(today, 1);
+  return [saturday, addDays(saturday, 1)].filter((day) => day > tomorrow);
 }
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
@@ -446,12 +455,13 @@ function parseIcs(text, source) {
 
 /* ---------- county events index (Miners Foundry, Center for the Arts) ---------- */
 
-function parseIndex(payload, source, today, tomorrow) {
+function parseIndex(payload, source, days) {
   if (!payload || !Array.isArray(payload.events)) throw new Error('no event list');
 
+  const allowedDays = new Set(days);
   const events = [];
   for (const item of payload.events) {
-    if (!item || (item.day !== today && item.day !== tomorrow)) continue;
+    if (!item || !allowedDays.has(item.day)) continue;
 
     const host = String(item.sourceHost ?? '');
     const match = (source.hosts ?? []).find((entry) => host.includes(entry.host));
@@ -563,14 +573,14 @@ async function readCalendar(source) {
   }
 }
 
-async function readSource(source, today, tomorrow) {
+async function readSource(source, days) {
   if (source.kind === 'index') {
-    const response = await fetch(`${source.url}${today}`, {
+    const response = await fetch(`${source.url}${days[0]}`, {
       signal: AbortSignal.timeout(25_000),
       headers: { accept: 'application/json' },
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return parseIndex(await response.json(), source, today, tomorrow);
+    return parseIndex(await response.json(), source, days);
   }
 
   if (source.kind === 'rss') {
@@ -611,6 +621,7 @@ function pickEvents(found, day) {
         sourceName,
         sourceUrl,
       }) => ({
+        day,
         title,
         town: town || 'Nevada County',
         timeLabel,
@@ -627,8 +638,9 @@ function pickEvents(found, day) {
 async function main() {
   const today = pacificParts(new Date()).dayKey;
   const tomorrow = addDays(today, 1);
+  const weekend = weekendDays(today);
   const results = await Promise.allSettled(
-    SOURCES.map((source) => readSource(source, today, tomorrow)),
+    SOURCES.map((source) => readSource(source, [today, tomorrow, ...weekend])),
   );
 
   const found = [];
@@ -658,6 +670,7 @@ async function main() {
 
   const events = pickEvents(found, today);
   const tomorrowEvents = pickEvents(found, tomorrow);
+  const weekendEvents = weekend.flatMap((day) => pickEvents(found, day));
 
   const snapshot = {
     generatedAt: new Date().toISOString(),
@@ -667,6 +680,7 @@ async function main() {
     failedSources,
     events,
     tomorrowEvents,
+    weekendEvents,
   };
 
   await mkdir(dirname(OUT), { recursive: true });
@@ -675,6 +689,7 @@ async function main() {
     `[events] ${today}: ${events.length} event(s)` +
       (sources.length ? ` from ${sources.join(', ')}` : ' (no calendar could be read)') +
       `; tomorrow ${tomorrow}: ${tomorrowEvents.length} event(s)` +
+      (weekend.length ? `; weekend: ${weekendEvents.length} event(s)` : '') +
       (failedSources.length ? `; could not read ${failedSources.join(', ')}` : ''),
   );
 }
