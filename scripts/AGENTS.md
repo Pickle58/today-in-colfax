@@ -2,7 +2,7 @@
 
 ## Overview
 
-These Node scripts run at build time, not in the browser. `fetch-events.mjs` reads the public calendars that a browser cannot access and saves today's and tomorrow's events to `src/data/events-snapshot.json`. `morning.mjs` runs that fetch and a full build locally and keeps a short log. The daily GitHub workflow runs the same steps in CI as a health check and commits nothing. The Deploy workflow then calls the Vercel deploy hook, and Vercel builds and serves the site at https://today-in-colfax.vercel.app.
+These Node scripts run at build time, not in the browser. `fetch-events.mjs` reads the public calendars that a browser cannot access and saves today's and tomorrow's events to `src/data/events-snapshot.json`. `morning.mjs` runs that fetch and a full build locally and keeps a short log. The daily GitHub workflow runs the same steps in CI as a health check and commits nothing. A pull request workflow runs the place check, fetch, and build before merge. The Deploy workflow then calls the Vercel deploy hook, and Vercel builds and serves the site at https://today-in-colfax.vercel.app.
 
 ## Key files
 
@@ -12,6 +12,7 @@ These Node scripts run at build time, not in the browser. `fetch-events.mjs` rea
 | `scripts/check-place-rules.mjs` | Checks that the shared place and town rules match between `fetch-events.mjs` and `src/lib/events.ts` |
 | `scripts/morning.mjs` | Local refresh and build for a Windows task, writes `logs/morning.log` (kept to 400 lines) |
 | `.github/workflows/daily-events.yml` | Daily run at 14:00 UTC (about 6 or 7 am in Colfax), fetches and builds only, commits and deploys nothing |
+| `.github/workflows/pull-request.yml` | Pull request checks against `main`: place rules, fetch, and build only; commits and deploys nothing |
 | `.github/workflows/deploy.yml` | Calls the Vercel deploy hook on push to `main`, after a successful Daily events run, and on manual dispatch |
 | `vercel.json` | Vercel build command `npm run build`, output `dist`, and Git push deploys off |
 | `daily-events-refresh/` and `daily-events-refresh.zip` | Older copies from an earlier change, not used by the app |
