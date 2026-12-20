@@ -6,6 +6,9 @@
  *  - Nevada County main calendar (iCalendar)
  *  - Nevada County Library, all branches (iCalendar)
  *  - Grass Valley Downtown Association (iCalendar, hosted by Trumba)
+ *  - Go Nevada County and KNCO community calendars (iCalendar, hosted by Trumba)
+ *  - City of Grass Valley and City of Nevada City events calendars (iCalendar)
+ *  - Nevada Theatre events (RSS)
  *  - Miners Foundry and the Center for the Arts, taken from the public
  *    county events index at techporch.org and filtered to those venues.
  *    Their own sites block a build server (Cloudflare) or send an empty
@@ -19,9 +22,10 @@
  * Closure notices are dropped. Weekly repeats and long runs are kept, but put
  * after one-time events, so they do not take the three places on the page.
  *
- * A network problem never fails the build. If no calendar can be read at all,
- * the previous snapshot is kept so today's events are not erased by a blip.
- * The town rules match src/lib/events.ts.
+ * A network problem never fails the build. A source that fails is listed in
+ * failedSources, so the page can show a quiet note. If no calendar can be read
+ * at all, the previous snapshot is kept so today's events are not erased by a
+ * blip. The town rules match src/lib/events.ts.
  */
 
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -56,6 +60,37 @@ const SOURCES = [
     kind: 'ics',
     url: 'https://www.trumba.com/calendars/gvda.ics',
     town: 'Grass Valley',
+  },
+  // These two community calendars overlap, but each lists events the other lacks.
+  {
+    name: 'Go Nevada County',
+    kind: 'ics',
+    url: 'https://www.trumba.com/calendars/explore-nevada-county.ics',
+    town: '',
+  },
+  {
+    name: 'KNCO community calendar',
+    kind: 'ics',
+    url: 'https://www.trumba.com/calendars/knco.ics',
+    town: '',
+  },
+  {
+    name: 'City of Grass Valley',
+    kind: 'ics',
+    url: 'https://www.trumba.com/calendars/the-city-of-grass-valley.ics',
+    town: 'Grass Valley',
+  },
+  {
+    name: 'City of Nevada City',
+    kind: 'ics',
+    url: 'https://nevadacityca.gov/common/modules/iCalendar/iCalendar.aspx?catID=24&feed=calendar',
+    town: 'Nevada City',
+  },
+  {
+    name: 'Nevada Theatre',
+    kind: 'rss',
+    url: 'https://nevadatheatre.com/events/feed/',
+    town: 'Nevada City',
   },
   {
     name: 'Miners Foundry and Center for the Arts',
@@ -266,12 +301,13 @@ function saysRoutine(title, text) {
 /* ---------- iCalendar ---------- */
 
 function unescapeIcs(value) {
-  return value
-    .replace(/\\n/gi, ' ')
-    .replace(/\\,/g, ',')
-    .replace(/\\;/g, ';')
-    .replace(/\\\\/g, '\\')
-    .trim();
+  return decodeEntities(
+    value
+      .replace(/\\n/gi, ' ')
+      .replace(/\\,/g, ',')
+      .replace(/\\;/g, ';')
+      .replace(/\\\\/g, '\\'),
+  ).trim();
 }
 
 function parseIcsDate(rawValue, params) {
@@ -346,8 +382,9 @@ function parseIcs(text, sourceTown) {
       const description = unescapeIcs(current.DESCRIPTION ?? '');
       const url = unescapeIcs(current.URL ?? '');
       const linkInText = description.match(/Link:\s*(https?:\/\/[^\s<]+)/i)?.[1] ?? '';
+      const directUrl = description.trim().match(/^https?:\/\/\S+/i)?.[0] ?? '';
       const place = location || description;
-      const eventUrl = /EID=|\/event\//i.test(url) ? url : linkInText;
+      const eventUrl = /EID=|\/event\//i.test(url) ? url : (linkInText || directUrl);
 
       events.push({
         title: title.replace(/\s+/g, ' '),
@@ -434,6 +471,45 @@ function parseIndex(payload, source, today) {
   return events;
 }
 
+/* ---------- RSS events (Nevada Theatre) ---------- */
+
+function parseRss(xml, source) {
+  const events = [];
+  const items = xml.match(/<item\b[\s\S]*?<\/item>/gi) ?? [];
+
+  const tag = (item, name) => {
+    const match = item.match(new RegExp(`<${name}[^>]*>([\\s\\S]*?)<\\/${name}>`, 'i'));
+    return match
+      ? match[1].replace(/^<!\[CDATA\[/, '').replace(/\]\]>$/, '').trim()
+      : '';
+  };
+
+  for (const item of items) {
+    const title = plainText(tag(item, 'title'));
+    const pubDate = tag(item, 'pubDate');
+    const date = new Date(pubDate);
+    if (!title || !pubDate || Number.isNaN(date.getTime())) continue;
+
+    const link = tag(item, 'link');
+    const description = plainText(tag(item, 'description'));
+    const when = pacificParts(date);
+
+    events.push({
+      title: title.replace(/\s+/g, ' '),
+      town: source.town || 'Nevada City',
+      timeLabel: clockLabel(when.minutes),
+      note: cleanNote(description, title),
+      routine: saysRoutine(title, description),
+      url: /^https?:\/\//.test(link) ? link : null,
+      dayKey: when.dayKey,
+      sortMinutes: when.minutes,
+      place: source.town || 'Nevada City',
+    });
+  }
+
+  return events;
+}
+
 /* ---------- run ---------- */
 
 async function fetchCalendar(url, timeoutMs) {
@@ -469,6 +545,17 @@ async function readSource(source, today) {
     return parseIndex(await response.json(), source, today);
   }
 
+  if (source.kind === 'rss') {
+    const response = await fetch(source.url, {
+      signal: AbortSignal.timeout(CALENDAR_TIMEOUT_MS),
+      headers: { accept: 'application/rss+xml, application/xml;q=0.9, text/xml;q=0.8' },
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const body = await response.text();
+    if (!body.includes('<rss') && !body.includes('<item')) throw new Error('not an RSS feed');
+    return parseRss(body, source);
+  }
+
   return parseIcs(await readCalendar(source), source.town);
 }
 
@@ -478,12 +565,14 @@ async function main() {
 
   const found = [];
   const sources = [];
+  const failedSources = [];
   results.forEach((result, index) => {
     const source = SOURCES[index];
     if (result.status === 'fulfilled') {
       sources.push(source.name);
       found.push(...result.value);
     } else {
+      failedSources.push(source.name);
       console.warn(`[events] ${source.name}: ${result.reason?.message ?? 'failed'}`);
     }
   });
@@ -519,6 +608,7 @@ async function main() {
     generatedAt: new Date().toISOString(),
     day: today,
     sources,
+    failedSources,
     events,
   };
 
@@ -526,7 +616,8 @@ async function main() {
   await writeFile(OUT, `${JSON.stringify(snapshot, null, 2)}\n`, 'utf8');
   console.log(
     `[events] ${today}: ${events.length} event(s)` +
-      (sources.length ? ` from ${sources.join(', ')}` : ' (no calendar could be read)'),
+      (sources.length ? ` from ${sources.join(', ')}` : ' (no calendar could be read)') +
+      (failedSources.length ? `; could not read ${failedSources.join(', ')}` : ''),
   );
 }
 
