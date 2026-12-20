@@ -12,7 +12,7 @@ const dateLine = formatLongDate(buildDate);
 
 <Layout
   title="Today in Colfax"
-  description="A calm start page for Colfax, California: the date, sunrise and sunset, local weather, and what is on today and tomorrow."
+  description="A calm start page for Colfax, California: the date, sunrise and sunset, local weather, and what is on today, tomorrow and this weekend."
 >
   <header class="masthead">
     <p class="eyebrow">Today in Colfax</p>
@@ -101,6 +101,8 @@ const dateLine = formatLongDate(buildDate);
     nextDay,
     snapshotEvents,
     snapshotTomorrowEvents,
+    snapshotWeekendEvents,
+    weekendDays,
     type EventsSnapshot,
     type LocalEvent,
   } from '../lib/events';
@@ -298,7 +300,7 @@ const dateLine = formatLongDate(buildDate);
 
   /* ---------- events ---------- */
 
-  function eventItem(event: LocalEvent, compact = false): HTMLLIElement {
+  function eventItem(event: LocalEvent, compact = false, showDay = false): HTMLLIElement {
     const item = document.createElement('li');
     item.className = 'event';
 
@@ -324,7 +326,8 @@ const dateLine = formatLongDate(buildDate);
 
     const time = document.createElement('span');
     time.className = 'event-time';
-    time.textContent = event.timeLabel;
+    time.textContent =
+      showDay && event.day ? `${weekdayShort(event.day)} · ${event.timeLabel}` : event.timeLabel;
 
     meta.append(town, time);
     item.append(name, meta);
@@ -352,40 +355,60 @@ const dateLine = formatLongDate(buildDate);
     return item;
   }
 
-  function eventList(events: LocalEvent[], compact = false): HTMLUListElement {
+  function eventList(events: LocalEvent[], compact = false, showDay = false): HTMLUListElement {
     const list = document.createElement('ul');
     list.className = compact ? 'events tomorrow-events' : 'events';
-    for (const event of events) list.append(eventItem(event, compact));
+    for (const event of events) list.append(eventItem(event, compact, showDay));
     return list;
   }
 
-  function moreEvents(label: string, events: LocalEvent[], compact = false): HTMLDetailsElement {
+  function moreEvents(
+    label: string,
+    events: LocalEvent[],
+    compact = false,
+    showDay = false,
+  ): HTMLDetailsElement {
     const more = document.createElement('details');
     more.className = 'more-events';
 
     const summary = document.createElement('summary');
     summary.textContent = `${label} (${events.length})`;
 
-    more.append(summary, eventList(events, compact));
+    more.append(summary, eventList(events, compact, showDay));
     return more;
   }
 
-  function paintTomorrow(container: HTMLElement, events: LocalEvent[]): void {
+  function paintGlance(
+    container: HTMLElement,
+    events: LocalEvent[],
+    className: string,
+    titleText: string,
+    moreLabel: string,
+    showDay = false,
+  ): void {
     if (events.length === 0) return;
 
     const section = document.createElement('div');
-    section.className = 'tomorrow';
+    section.className = className;
 
     const title = document.createElement('h3');
-    title.className = 'tomorrow-title';
-    title.textContent = 'Tomorrow';
+    title.className = 'glance-title';
+    title.textContent = titleText;
 
-    section.append(title, eventList(events.slice(0, 3), true));
+    section.append(title, eventList(events.slice(0, 3), true, showDay));
 
     const rest = events.slice(3);
-    if (rest.length > 0) section.append(moreEvents('More tomorrow', rest, true));
+    if (rest.length > 0) section.append(moreEvents(moreLabel, rest, true, showDay));
 
     container.append(section);
+  }
+
+  function paintTomorrow(container: HTMLElement, events: LocalEvent[]): void {
+    paintGlance(container, events, 'tomorrow', 'Tomorrow', 'More tomorrow');
+  }
+
+  function paintWeekend(container: HTMLElement, events: LocalEvent[]): void {
+    paintGlance(container, events, 'weekend', 'This weekend', 'More this weekend', true);
   }
 
   function paintEventFallback(container: HTMLElement): void {
@@ -409,6 +432,15 @@ const dateLine = formatLongDate(buildDate);
     }
 
     container.append(message, list);
+  }
+
+  /** "Sat" for a YYYY-MM-DD day. */
+  function weekdayShort(day: string): string {
+    const [year, month, date] = day.split('-').map(Number);
+    return new Intl.DateTimeFormat('en-US', {
+      weekday: 'short',
+      timeZone: 'UTC',
+    }).format(new Date(Date.UTC(year, month - 1, date)));
   }
 
   /** "Dec 10" for a YYYY-MM-DD day. */
@@ -446,6 +478,8 @@ const dateLine = formatLongDate(buildDate);
     // Events saved by the build. They are used only when the build is for today.
     const saved = snapshotEvents(eventsSnapshot as EventsSnapshot, today);
     const savedTomorrow = snapshotTomorrowEvents(eventsSnapshot as EventsSnapshot, today);
+    const savedWeekend = snapshotWeekendEvents(eventsSnapshot as EventsSnapshot, today);
+    const weekend = weekendDays(today);
     const failedSources =
       eventsSnapshot.day === today && Array.isArray(eventsSnapshot.failedSources)
         ? [...eventsSnapshot.failedSources]
@@ -453,16 +487,29 @@ const dateLine = formatLongDate(buildDate);
 
     let baseStamp = '';
     let todayPainted = false;
-    let tomorrowReady = false;
     let tomorrowEvents: LocalEvent[] = [];
+    let weekendLoaded = weekend.length === 0;
+    const tomorrowBox = document.createElement('div');
+    const weekendBox = document.createElement('div');
+    const weekendByDay = new Map<string, LocalEvent[]>();
+    for (const day of weekend) {
+      weekendByDay.set(day, savedWeekend.filter((event) => event.day === day));
+    }
 
     function refreshStamp(): void {
       if (todayPainted) setText('events-stamp', stampWithNote(baseStamp, failedSources));
     }
 
     function paintTomorrowWhenReady(): void {
-      if (!todayPainted || !tomorrowReady) return;
-      paintTomorrow(body, tomorrowEvents);
+      if (!todayPainted) return;
+      tomorrowBox.textContent = '';
+      paintTomorrow(tomorrowBox, tomorrowEvents);
+    }
+
+    function paintWeekendWhenReady(): void {
+      if (!todayPainted || !weekendLoaded) return;
+      weekendBox.textContent = '';
+      paintWeekend(weekendBox, weekend.flatMap((day) => weekendByDay.get(day) ?? []));
     }
 
     function paintToday(live: LocalEvent[]): void {
@@ -473,7 +520,7 @@ const dateLine = formatLongDate(buildDate);
 
         const rest = events.slice(3);
         if (rest.length > 0) body.append(moreEvents('More today', rest));
-        baseStamp = savedStamp(saved.length + savedTomorrow.length);
+        baseStamp = savedStamp(saved.length + savedTomorrow.length + savedWeekend.length);
       } else {
         paintEventFallback(body);
         baseStamp =
@@ -483,9 +530,11 @@ const dateLine = formatLongDate(buildDate);
               ? 'The links above always work.'
               : 'The calendars checked have nothing listed for today.';
       }
+      body.append(tomorrowBox, weekendBox);
       todayPainted = true;
       refreshStamp();
       paintTomorrowWhenReady();
+      paintWeekendWhenReady();
     }
 
     const todayTask = fetchEventsForDay(today).then(
@@ -503,7 +552,6 @@ const dateLine = formatLongDate(buildDate);
       (result) => {
         failedSources.push(...result.failedSources);
         tomorrowEvents = combineEvents(savedTomorrow, result.events);
-        tomorrowReady = true;
         refreshStamp();
         paintTomorrowWhenReady();
       },
@@ -513,7 +561,26 @@ const dateLine = formatLongDate(buildDate);
       },
     );
 
-    await Promise.allSettled([todayTask, tomorrowTask]);
+    const weekendTask = Promise.all(
+      weekend.map((day) =>
+        fetchEventsForDay(day).then(
+          (result) => {
+            failedSources.push(...result.failedSources);
+            const live = result.events.map((event) => ({ ...event, day }));
+            weekendByDay.set(day, combineEvents(weekendByDay.get(day) ?? [], live));
+          },
+          () => {
+            failedSources.push('City of Colfax');
+          },
+        ),
+      ),
+    ).then(() => {
+      weekendLoaded = true;
+      refreshStamp();
+      paintWeekendWhenReady();
+    });
+
+    await Promise.allSettled([todayTask, tomorrowTask, weekendTask]);
   }
 
   void loadWeather();

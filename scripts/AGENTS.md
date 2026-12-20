@@ -29,7 +29,7 @@ These Node scripts run at build time, not in the browser. `fetch-events.mjs` rea
 ## Gotchas
 
 - If no calendar can be read at all, the script exits without touching the snapshot, so the last good events stay. A real fault (broken parser, write error) exits with code 1 and also leaves the saved file alone.
-- The snapshot holds all local events found for today and tomorrow. The page shows the first three for today, puts the rest behind "More today", and shows a short Tomorrow glance.
+- The snapshot holds all local events found for today, tomorrow, and the weekend days after tomorrow (Saturday and Sunday, or just Sunday on Friday). The page shows the first three for today, puts the rest behind "More today", shows a short Tomorrow glance, and adds a compact "This weekend" glance under it. On weekends the weekend glance stays hidden because Today and Tomorrow already cover it.
 - The GitHub workflow runs `npm run check:places` as its own step, then `npm run build --ignore-scripts` after its own fetch step. The `--ignore-scripts` flag stops the prebuild from fetching a second time, so the check must stay a separate step there.
 - The daily workflow does not commit or push the snapshot, because the file is ignored by git. Vercel runs `npm run build` itself on every deploy, which fetches fresh events in the prebuild step.
 - The Deploy workflow holds the only secret, `VERCEL_DEPLOY_HOOK_URL`. It passes the URL through an environment variable, never in logs, and has `permissions: {}`. If the hook fails or times out, the job fails and the last good Vercel deployment stays live.
