@@ -5,6 +5,7 @@
   "private": true,
   "scripts": {
     "dev": "astro dev --host",
+    "check:places": "node scripts/check-place-rules.mjs",
     "events:build": "node scripts/fetch-events.mjs",
     "morning": "node scripts/morning.mjs",
     "prebuild": "node scripts/fetch-events.mjs",

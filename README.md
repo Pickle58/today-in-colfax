@@ -48,6 +48,12 @@ To refresh only the saved events, without a full build:
 npm run events:build
 ```
 
+To check that the shared place rules in the build script and page still match:
+
+```
+npm run check:places
+```
+
 ## Deploy
 
 Vercel (a free website host) builds the site from the GitHub repo and serves it
