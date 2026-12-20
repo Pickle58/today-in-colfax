@@ -428,60 +428,79 @@ const dateLine = formatLongDate(buildDate);
   async function loadEvents(): Promise<void> {
     const container = el('events-body');
     if (!container) return;
+    const body: HTMLElement = container;
 
     // Events saved by the build. They are used only when the build is for today.
     const saved = snapshotEvents(eventsSnapshot as EventsSnapshot, today);
     const savedTomorrow = snapshotTomorrowEvents(eventsSnapshot as EventsSnapshot, today);
-    const buildFailed =
+    const failedSources =
       eventsSnapshot.day === today && Array.isArray(eventsSnapshot.failedSources)
-        ? eventsSnapshot.failedSources
+        ? [...eventsSnapshot.failedSources]
         : [];
 
-    const [todayResult, tomorrowResult] = await Promise.allSettled([
-      fetchEventsForDay(today),
-      fetchEventsForDay(tomorrow),
-    ]);
+    let baseStamp = '';
+    let todayPainted = false;
+    let tomorrowReady = false;
+    let tomorrowEvents: LocalEvent[] = [];
 
-    let live: LocalEvent[] = [];
-    let tomorrowLive: LocalEvent[] = [];
-    const failedSources: string[] = [];
-    if (todayResult.status === 'fulfilled') {
-      live = todayResult.value.events;
-      failedSources.push(...todayResult.value.failedSources);
-    } else {
-      failedSources.push('City of Colfax');
-    }
-    if (tomorrowResult.status === 'fulfilled') {
-      tomorrowLive = tomorrowResult.value.events;
-      failedSources.push(...tomorrowResult.value.failedSources);
-    } else {
-      failedSources.push('City of Colfax');
+    function refreshStamp(): void {
+      if (todayPainted) setText('events-stamp', stampWithNote(baseStamp, failedSources));
     }
 
-    const allFailed = [...buildFailed, ...failedSources];
-    const events = combineEvents(saved, live);
-    const tomorrowEvents = combineEvents(savedTomorrow, tomorrowLive);
-
-    let stamp: string;
-    if (events.length > 0) {
-      container.textContent = '';
-      container.append(eventList(events.slice(0, 3)));
-
-      const rest = events.slice(3);
-      if (rest.length > 0) container.append(moreEvents('More today', rest));
-      stamp = savedStamp(saved.length);
-    } else {
-      paintEventFallback(container);
-      stamp =
-        eventsSnapshot.day && eventsSnapshot.day !== today
-          ? `This build is for ${shortDay(eventsSnapshot.day)}. The links above always work.`
-          : allFailed.length > 0
-            ? 'The links above always work.'
-            : 'The calendars checked have nothing listed for today.';
+    function paintTomorrowWhenReady(): void {
+      if (!todayPainted || !tomorrowReady) return;
+      paintTomorrow(body, tomorrowEvents);
     }
 
-    paintTomorrow(container, tomorrowEvents);
-    setText('events-stamp', stampWithNote(stamp, allFailed));
+    function paintToday(live: LocalEvent[]): void {
+      const events = combineEvents(saved, live);
+      if (events.length > 0) {
+        body.textContent = '';
+        body.append(eventList(events.slice(0, 3)));
+
+        const rest = events.slice(3);
+        if (rest.length > 0) body.append(moreEvents('More today', rest));
+        baseStamp = savedStamp(saved.length + savedTomorrow.length);
+      } else {
+        paintEventFallback(body);
+        baseStamp =
+          eventsSnapshot.day && eventsSnapshot.day !== today
+            ? `This build is for ${shortDay(eventsSnapshot.day)}. The links above always work.`
+            : failedSources.length > 0
+              ? 'The links above always work.'
+              : 'The calendars checked have nothing listed for today.';
+      }
+      todayPainted = true;
+      refreshStamp();
+      paintTomorrowWhenReady();
+    }
+
+    const todayTask = fetchEventsForDay(today).then(
+      (result) => {
+        failedSources.push(...result.failedSources);
+        paintToday(result.events);
+      },
+      () => {
+        failedSources.push('City of Colfax');
+        paintToday([]);
+      },
+    );
+
+    const tomorrowTask = fetchEventsForDay(tomorrow).then(
+      (result) => {
+        failedSources.push(...result.failedSources);
+        tomorrowEvents = combineEvents(savedTomorrow, result.events);
+        tomorrowReady = true;
+        refreshStamp();
+        paintTomorrowWhenReady();
+      },
+      () => {
+        failedSources.push('City of Colfax');
+        refreshStamp();
+      },
+    );
+
+    await Promise.allSettled([todayTask, tomorrowTask]);
   }
 
   void loadWeather();
