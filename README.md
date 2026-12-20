@@ -106,6 +106,8 @@ and click "Run workflow". Only one run happens at a time.
 - Saved events are shown only when the build is for today and its tomorrow date
   matches. An older page shows no saved events, so a stale event is never shown
   as today's.
+- An event with no direct link shows a quiet link to the calendar it came from,
+  so every event has somewhere useful to go.
 - If a calendar fails during the build or a live check fails, the page still
   shows other events and adds a quiet line under the events card naming the
   calendars it could not check.

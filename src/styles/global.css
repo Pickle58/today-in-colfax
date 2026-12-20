@@ -378,6 +378,11 @@ a:hover {
   color: var(--ink-soft);
 }
 
+.event-source {
+  margin: 0.32rem 0 0;
+  font-size: 0.82rem;
+}
+
 .fallback {
   margin: 0;
   font-size: 0.92rem;

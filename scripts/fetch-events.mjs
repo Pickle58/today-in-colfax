@@ -44,6 +44,7 @@ const SOURCES = [
     name: 'Nevada County',
     kind: 'ics',
     url: 'https://nevadacountyca.gov/common/modules/iCalendar/iCalendar.aspx?catID=14&feed=calendar',
+    calendar: 'https://www.nevadacountyca.gov/calendar.aspx',
     town: 'Nevada City',
     // Their server is often slow. Try once more, with a longer wait.
     retry: true,
@@ -52,12 +53,14 @@ const SOURCES = [
     name: 'Nevada County Library',
     kind: 'ics',
     url: 'https://nevadacountyca.libcal.com/ical_subscribe.php?src=p&cid=20247',
+    calendar: 'https://nevadacountyca.libcal.com/calendar',
     town: '',
   },
   {
     name: 'Grass Valley Downtown',
     kind: 'ics',
     url: 'https://www.trumba.com/calendars/gvda.ics',
+    calendar: 'https://downtowngrassvalley.com/community-calendar/',
     town: 'Grass Valley',
   },
   // These two community calendars overlap, but each lists events the other lacks.
@@ -66,6 +69,7 @@ const SOURCES = [
     name: 'Go Nevada County',
     kind: 'ics',
     url: 'https://www.trumba.com/calendars/explore-nevada-county.ics',
+    calendar: 'https://gonevadacounty.com/community-calendar/',
     town: '',
     regional: true,
   },
@@ -73,6 +77,7 @@ const SOURCES = [
     name: 'KNCO community calendar',
     kind: 'ics',
     url: 'https://www.trumba.com/calendars/knco.ics',
+    calendar: 'https://knco.com/community/community-calendar/',
     town: '',
     regional: true,
   },
@@ -80,24 +85,28 @@ const SOURCES = [
     name: 'City of Grass Valley',
     kind: 'ics',
     url: 'https://www.trumba.com/calendars/the-city-of-grass-valley.ics',
+    calendar: 'https://www.grassvalleyca.gov/calendar-events',
     town: 'Grass Valley',
   },
   {
     name: 'City of Nevada City',
     kind: 'ics',
     url: 'https://nevadacityca.gov/common/modules/iCalendar/iCalendar.aspx?catID=24&feed=calendar',
+    calendar: 'https://nevadacityca.gov/calendar.aspx?CID=24',
     town: 'Nevada City',
   },
   {
     name: 'Nevada Theatre',
     kind: 'rss',
     url: 'https://nevadatheatre.com/events/feed/',
+    calendar: 'https://nevadatheatre.com/events/',
     town: 'Nevada City',
   },
   {
     name: 'Miners Foundry and Center for the Arts',
     kind: 'index',
     url: 'https://techporch.org/api/events?from=',
+    calendar: 'https://techporch.org/events',
     town: 'Grass Valley',
     hosts: [
       { host: 'minersfoundry.org', town: 'Nevada City' },
@@ -590,15 +599,29 @@ function pickEvents(found, day) {
       return true;
     })
     .sort((a, b) => tier(a) - tier(b) || a.sortMinutes - b.sortMinutes)
-    .map(({ title, town, timeLabel, note, url, sortMinutes, routine }) => ({
-      title,
-      town: town || 'Nevada County',
-      timeLabel,
-      note,
-      url,
-      sortMinutes,
-      routine: Boolean(routine) || timeLabel.startsWith('Through'),
-    }));
+    .map(
+      ({
+        title,
+        town,
+        timeLabel,
+        note,
+        url,
+        sortMinutes,
+        routine,
+        sourceName,
+        sourceUrl,
+      }) => ({
+        title,
+        town: town || 'Nevada County',
+        timeLabel,
+        note,
+        url,
+        sourceName,
+        sourceUrl,
+        sortMinutes,
+        routine: Boolean(routine) || timeLabel.startsWith('Through'),
+      }),
+    );
 }
 
 async function main() {
@@ -615,7 +638,13 @@ async function main() {
     const source = SOURCES[index];
     if (result.status === 'fulfilled') {
       sources.push(source.name);
-      found.push(...result.value);
+      found.push(
+        ...result.value.map((event) => ({
+          ...event,
+          sourceName: source.name,
+          sourceUrl: source.calendar,
+        })),
+      );
     } else {
       failedSources.push(source.name);
       console.warn(`[events] ${source.name}: ${result.reason?.message ?? 'failed'}`);

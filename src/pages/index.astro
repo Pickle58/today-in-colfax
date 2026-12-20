@@ -336,6 +336,19 @@ const dateLine = formatLongDate(buildDate);
       item.append(note);
     }
 
+    if (!event.url && event.sourceUrl) {
+      const source = document.createElement('p');
+      source.className = 'event-source';
+      const link = document.createElement('a');
+      link.href = event.sourceUrl;
+      const name = event.sourceName || 'source';
+      link.textContent = /calendar/i.test(name) ? `See ${name}` : `See ${name} calendar`;
+      link.rel = 'noopener noreferrer';
+      link.target = '_blank';
+      source.append(link);
+      item.append(source);
+    }
+
     return item;
   }
 
