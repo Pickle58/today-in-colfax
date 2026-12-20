@@ -19,6 +19,9 @@ export type LocalEvent = {
   /** One short line about the event. */
   note: string;
   url: string | null;
+  /** Calendar the event came from, for events with no direct link. */
+  sourceName: string;
+  sourceUrl: string | null;
   /** Minutes after midnight, for sorting. All-day events sort last. */
   sortMinutes: number;
   townRank: number;
@@ -41,6 +44,8 @@ export type SnapshotEvent = {
   timeLabel: string;
   note: string;
   url: string | null;
+  sourceName?: string;
+  sourceUrl?: string | null;
   sortMinutes: number;
   /** True when the build saw a repeat or a long run in the full text. */
   routine?: boolean;
@@ -122,12 +127,16 @@ type RawEvent = {
   timeLabel: string;
   note: string;
   url: string | null;
+  sourceName: string;
+  sourceUrl: string;
   sortMinutes: number;
 };
 
 type Source = {
   name: string;
   url: string;
+  /** Public calendar page, used when an event has no direct link. */
+  calendar: string;
   /** Town to use when the source only covers one town. */
   town: string;
 };
@@ -142,6 +151,7 @@ function sources(day: string): Source[] {
     {
       name: 'City of Colfax',
       url: `https://colfax-ca.gov/wp-json/tribe/events/v1/events?start_date=${day}&end_date=${day}&per_page=20`,
+      calendar: 'https://colfax-ca.gov/events/',
       town: 'Colfax',
     },
   ];
@@ -245,6 +255,8 @@ function savedEvents(list: SnapshotEvent[]): LocalEvent[] {
       timeLabel,
       note,
       url: saved.url ? String(saved.url) : null,
+      sourceName: String(saved.sourceName ?? '').trim(),
+      sourceUrl: saved.sourceUrl ? String(saved.sourceUrl) : null,
       sortMinutes: Number.isFinite(saved.sortMinutes) ? Number(saved.sortMinutes) : 24 * 60,
       townRank: townRank(town),
       // Saved by the build from the full text. Older files have no flag.
@@ -314,6 +326,8 @@ function buildEvent(raw: RawEvent): LocalEvent | null {
     timeLabel: raw.timeLabel,
     note: cleanNote(raw.note, title),
     url: raw.url,
+    sourceName: raw.sourceName,
+    sourceUrl: raw.sourceUrl,
     sortMinutes: raw.sortMinutes,
     townRank: townRank(raw.town),
     routine: isRoutine(`${title} ${raw.note}`, raw.timeLabel),
@@ -334,10 +348,11 @@ type TribeEvent = {
   venue?: { venue?: string; city?: string; address?: string };
 };
 
-function parseTribe(data: unknown, sourceTown: string, day: string): RawEvent[] {
+function parseTribe(data: unknown, source: Source, day: string): RawEvent[] {
   const payload = data as { events?: TribeEvent[] } | null;
   if (!payload?.events) return [];
   const out: RawEvent[] = [];
+  const sourceTown = source.town;
 
   for (const item of payload.events) {
     const start = String(item.start_date ?? '');
@@ -362,6 +377,8 @@ function parseTribe(data: unknown, sourceTown: string, day: string): RawEvent[] 
       timeLabel: allDay ? 'All day' : timeRange(minutes, endMinutes, false),
       note: toText(item.description),
       url: item.url ?? null,
+      sourceName: source.name,
+      sourceUrl: source.calendar,
       sortMinutes: allDay ? 24 * 60 : minutes,
     });
   }
@@ -392,7 +409,7 @@ async function fetchText(url: string, timeoutMs = 9000): Promise<string> {
 async function readSource(source: Source, day: string): Promise<RawEvent[]> {
   const body = await fetchText(source.url);
   const data = JSON.parse(body) as unknown;
-  return parseTribe(data, source.town, day);
+  return parseTribe(data, source, day);
 }
 
 /**
