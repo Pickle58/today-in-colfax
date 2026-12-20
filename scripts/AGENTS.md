@@ -21,6 +21,7 @@ These Node scripts run at build time, not in the browser. `fetch-events.mjs` rea
 - Sources live in the `SOURCES` array. An iCalendar feed uses `kind: 'ics'`, an RSS events feed uses `kind: 'rss'`, and the county events index uses `kind: 'index'` with a `hosts` filter for Miners Foundry and the Center for the Arts.
 - All dates go through `pacificParts` or `pacificDay` so they read in Colfax time. A date with no time is a Colfax day, not UTC midnight.
 - The town, nearby place, closure and routine patterns match `src/lib/events.ts`. Change both files together.
+- Go Nevada County and KNCO cover the whole region. Their events use Trumba's `City / Town / Region` field, or the venue address, and a missing or unknown place is dropped. A single-town feed can keep a venue-only listing through its source town.
 - A calendar that fails is logged as a warning, skipped, and named in the snapshot `failedSources` list so the page can show a quiet note. The build still succeeds.
 
 ## Gotchas

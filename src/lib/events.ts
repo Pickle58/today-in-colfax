@@ -83,11 +83,15 @@ const NEARBY = /colfax|grass valley|nevada city|penn valley|alta sierra|rough an
 /** Places too far for "around Colfax", used to drop county-wide listings. */
 const FAR_AWAY = /truckee|tahoe|donner|soda springs|olympic valley|kingvale|sierra city|downieville|cisco grove|emigrant gap|norden/i;
 
-/** A listing with no place at all is kept: the calendar may cover only one town. */
-function isLocalPlace(place: string): boolean {
-  if (!place.trim()) return true;
+/**
+ * A place is local when it names a nearby town and no far town. A feed that
+ * covers one town (sourceTown) may also list a venue without the town name.
+ * Regional feeds pass no sourceTown, so an unknown or empty place is dropped.
+ */
+function isLocalPlace(place: string, sourceTown = ''): boolean {
+  if (FAR_AWAY.test(place)) return false;
   if (NEARBY.test(place)) return true;
-  return !FAR_AWAY.test(place);
+  return Boolean(sourceTown);
 }
 
 /**
@@ -323,7 +327,7 @@ function parseTribe(data: unknown, sourceTown: string, today: string): RawEvent[
     }
 
     const place = [item.venue?.venue, item.venue?.city, item.venue?.address].filter(Boolean).join(' ');
-    if (!isLocalPlace(place)) continue;
+    if (!isLocalPlace(place, sourceTown)) continue;
     const allDay = Boolean(item.all_day);
     out.push({
       title: toText(item.title),
