@@ -280,6 +280,29 @@ a:hover {
   border-top: 1px solid var(--line);
 }
 
+.more-events {
+  margin-top: 0.85rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.more-events summary {
+  cursor: pointer;
+  padding: 0.1rem 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.more-events summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.more-events[open] summary {
+  margin-bottom: 0.7rem;
+}
+
 .event-name {
   margin: 0;
   font-size: 1.02rem;
