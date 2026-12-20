@@ -14,7 +14,7 @@ Keep queries within the requested time window. Buckets may extend beyond exact t
 
 Rate limits and query entitlement are separate. Priority does not include rate-limit quota changes. Use Priority Projects docs (`https://vercel.com/docs/vercel-firewall/priority-projects`) for firewall plan-limit guidance, but keep the CLI message explicit about which entitlement is missing rather than implying Priority enablement includes rate-limit quota changes. Report plan/permission limits rather than treating them as empty results or repeatedly widening a refused query. Unknown-bot categories use request-count data and can have different entitlement requirements from firewall-action metrics.
 
-When a plan gate names Priority project on Pro, use the Priority Projects docs (`https://vercel.com/docs/vercel-firewall/priority-projects`) for Priority-specific guidance and tell the user to run `vercel project priority enable`; do not add `--yes` or try to complete the upgrade for them. Hobby teams must upgrade with `vercel buy pro` first.
+When a plan gate names Priority project on Pro, use the Priority Projects docs (`https://vercel.com/docs/vercel-firewall/priority-projects`) for Priority-specific guidance and tell the user to run `vercel project priority enable <project> --scope <team-slug>` with the intended project and team. Keep this as an interactive handoff: do not add `--yes` or try to complete the upgrade for them. Hobby teams must upgrade with `vercel buy pro` first.
 
 ## Changes and Publication
 
