@@ -61,17 +61,20 @@ const SOURCES = [
     town: 'Grass Valley',
   },
   // These two community calendars overlap, but each lists events the other lacks.
+  // They cover the whole region, so each event needs its own local place.
   {
     name: 'Go Nevada County',
     kind: 'ics',
     url: 'https://www.trumba.com/calendars/explore-nevada-county.ics',
     town: '',
+    regional: true,
   },
   {
     name: 'KNCO community calendar',
     kind: 'ics',
     url: 'https://www.trumba.com/calendars/knco.ics',
     town: '',
+    regional: true,
   },
   {
     name: 'City of Grass Valley',
@@ -262,10 +265,22 @@ function detectTown(text, fallback = '') {
   return fallback;
 }
 
-function isLocalPlace(place) {
-  if (!place.trim()) return true;
+/**
+ * A place is local when it names a nearby town and no far town. A feed that
+ * covers one town (sourceTown) may also list a venue without the town name.
+ * Regional feeds pass no sourceTown, so an unknown or empty place is dropped.
+ */
+function isLocalPlace(place, sourceTown = '') {
+  if (FAR_AWAY.test(place)) return false;
   if (NEARBY.test(place)) return true;
-  return !FAR_AWAY.test(place);
+  return Boolean(sourceTown);
+}
+
+/** Trumba's own town field inside a description, when the feed has one. */
+function trumbaRegion(description) {
+  const plain = plainText(description.replace(/<br\s*\/?>/gi, ' | '));
+  const match = plain.match(/City\s*\/\s*Town\s*\/\s*Region\s*:\s*([^|]+)/i);
+  return match ? match[1].trim() : '';
 }
 
 /* ---------- closures and routines ---------- */
@@ -342,7 +357,8 @@ function parseIcsDate(rawValue, params) {
   };
 }
 
-function parseIcs(text, sourceTown) {
+function parseIcs(text, source) {
+  const sourceTown = source.town;
   const events = [];
   let fields = null;
   let inAlarm = false;
@@ -382,12 +398,16 @@ function parseIcs(text, sourceTown) {
       const url = unescapeIcs(current.URL ?? '');
       const linkInText = description.match(/Link:\s*(https?:\/\/[^\s<]+)/i)?.[1] ?? '';
       const directUrl = description.trim().match(/^https?:\/\/\S+/i)?.[0] ?? '';
-      const place = location || description;
+      const region = source.regional ? trumbaRegion(description) : '';
+      const place = source.regional
+        ? [region, location].filter(Boolean).join(' ')
+        : location || description;
+      if (!isLocalPlace(place, sourceTown)) continue;
       const eventUrl = /EID=|\/event\//i.test(url) ? url : (linkInText || directUrl);
 
       events.push({
         title: title.replace(/\s+/g, ' '),
-        town: detectTown(location || description, sourceTown),
+        town: detectTown(place, sourceTown),
         timeLabel: timeRange(
           start.minutes,
           end && end.dayKey === start.dayKey ? end.minutes : null,
@@ -433,7 +453,7 @@ function parseIndex(payload, source, today) {
 
     // Judge the place by the venue only: a summary may mention Tahoe in passing.
     const venue = String(item.venueName ?? '').trim();
-    if (!isLocalPlace(venue)) continue;
+    if (!isLocalPlace(venue, match.town)) continue;
 
     const start = pacificDay(item.startIso);
     const end = pacificDay(item.endIso);
@@ -555,7 +575,7 @@ async function readSource(source, today) {
     return parseRss(body, source);
   }
 
-  return parseIcs(await readCalendar(source), source.town);
+  return parseIcs(await readCalendar(source), source);
 }
 
 async function main() {
@@ -583,7 +603,7 @@ async function main() {
 
   const seen = new Set();
   const events = found
-    .filter((event) => event.dayKey === today && isLocalPlace(event.place))
+    .filter((event) => event.dayKey === today)
     .filter((event) => !CLOSURE.test(event.title))
     .filter((event) => {
       const key = `${event.title.toLowerCase()}|${event.town.toLowerCase()}`;
