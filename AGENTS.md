@@ -25,11 +25,11 @@ npm run events:build
 npm run morning
 ```
 
-Type check: `npx astro check`. There is no test suite. Specs live in `docs/specs/` (`NNNN-title.md`), none yet.
+Type check: `npx astro check`. There is no test suite. Specs live in `docs/specs/` (`NNNN-title.md`), starting with `0001-live-site-and-deploy.md`.
 
 ## Rules
 
-- No API keys and no accounts. External data comes only from free public sources.
+- No API keys and no accounts. External data comes only from free public sources. The deploy pipeline holds one GitHub secret, `VERCEL_DEPLOY_HOOK_URL`, for the Vercel deploy hook; the page itself has no keys.
 - Weather (Open-Meteo) and the City of Colfax calendar load in the browser on each visit. Sunrise and sunset are computed locally in `src/lib/sun.ts`.
 - Dates and times always use Colfax time (`America/Los_Angeles`, `dayKey` in `src/lib/sun.ts`), never the visitor's time zone.
 - A network failure never fails the build or breaks the page. Show a calm fallback message and `EVENT_LINKS`. Never invent an event.
@@ -43,6 +43,8 @@ Type check: `npx astro check`. There is no test suite. Specs live in `docs/specs
 Installed in `.agents/skills/` (symlinked for Claude Code):
 
 - [astro](.agents/skills/astro/): `astrolicious/agent-skills`, Astro components, layouts, content and config conventions
+- [deploy-to-vercel](.agents/skills/deploy-to-vercel/): `vercel-labs/agent-skills`, deploy apps and sites to Vercel
+- [vercel-cli](.agents/skills/vercel-cli/): `vercel/vercel`, Vercel CLI operations and troubleshooting
 - [github-actions](.agents/skills/github-actions/): `callstackincubator/agent-skills`, workflow structure, caching and security
 - [architect](.agents/skills/architect/): `jsmastery-pro/skills`, design decisions and specs
 - [audit](.agents/skills/audit/): `jsmastery-pro/skills`, writes and gap fills `AGENTS.md` files
@@ -53,6 +55,7 @@ Installed in `.agents/skills/` (symlinked for Claude Code):
 - [scope](.agents/skills/scope/): `jsmastery-pro/skills`, product scope in `docs/scope/`
 - [sync](.agents/skills/sync/): `jsmastery-pro/skills`, keeps context files current after a change
 - [test](.agents/skills/test/): `jsmastery-pro/skills`, writes tests for a change
+- [vercel-cli-with-tokens](.agents/skills/vercel-cli-with-tokens/): `vercel-labs/agent-skills`, Vercel CLI with token authentication
 
 ## Context files
 

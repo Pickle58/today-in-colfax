@@ -1,0 +1,22 @@
+{
+  "name": "Today in Colfax",
+  "short_name": "Colfax",
+  "description": "A calm start page for Colfax, California: the date, sunrise and sunset, local weather, and what is on today.",
+  "start_url": "/",
+  "background_color": "#faf6ee",
+  "theme_color": "#faf6ee",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
