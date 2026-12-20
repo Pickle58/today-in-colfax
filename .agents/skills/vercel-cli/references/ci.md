@@ -4,7 +4,7 @@
 
 ## Enabling
 
-`ci enable` turns on Vercel CI for the repository of the current `origin` remote. When multiple Git remotes exist, non-interactive `ci enable` requires `--remote`; with a sole remote it uses that remote regardless of its name. Select the intended remote explicitly with `--remote` when the checkout has more than one remote, or when the intended repository is not the sole remote.
+`ci enable` turns on Vercel CI for the repository of a Git remote. It defaults to the sole remote regardless of its name. When more than one remote exists, it prompts, and non-interactive `ci enable` requires `--remote <name>`; pass that flag to select the intended remote explicitly.
 
 The repository must already be connected to a project on the current team, and to no other team; use the team that owns the project rather than linking or connecting a new one just to enable CI. Enabling is a team-level change, so only run it when the user asks for Vercel CI to be turned on. It is safe to repeat: an already-enabled repository reports `outcome: "unchanged"`.
 

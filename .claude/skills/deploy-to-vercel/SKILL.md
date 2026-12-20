@@ -118,7 +118,7 @@ The CLI is working but the project isn't linked yet. This is the opportunity to 
 2. **Once a team is selected, proceed directly to linking.** Tell the user what will happen but do not ask for separate confirmation:
    ```
    Linking this project to <team name> on Vercel. This will create a Vercel
-   project to deploy to and enable automatic deployments on future git pushes.
+   project to deploy to. It does not by itself connect Git-push deploys.
    ```
 
 3. **If a git remote exists**, use repo-based linking with the selected team scope:
