@@ -37,8 +37,8 @@ and longitude, so that works with no network.
 npm run build
 ```
 
-The static site goes to `dist/`. The build first runs `scripts/fetch-events.mjs`,
-which saves that day's events from the county, library and Grass Valley
+The static site goes to `dist/`. The build first runs the shared place rule
+check, then `scripts/fetch-events.mjs`, which saves the events from the local
 calendars into `src/data/events-snapshot.json`. That file is not in git: the
 build creates it, and the page also builds when it is missing.
 

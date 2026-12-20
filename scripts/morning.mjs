@@ -77,6 +77,17 @@ async function main() {
 
   const log = [`--- ${stamp()} refresh and build ---`];
 
+  // A drift between the shared place rules should stop the build.
+  const check = await runNode([join(ROOT, 'scripts', 'check-place-rules.mjs')]);
+  log.push(plain(check.text));
+  if (check.code !== 0) {
+    log.push('--- build failed ---');
+    await addToLog(log.map((line) => line.trim()).filter(Boolean));
+    console.error(`Place rule check failed. Log: ${LOG_FILE}`);
+    process.exitCode = 1;
+    return;
+  }
+
   // The fetch prints one line when it works. Keep all of it only when it fails.
   const fetch = await runNode([join(ROOT, 'scripts', 'fetch-events.mjs')]);
   log.push(plain(fetch.text));
