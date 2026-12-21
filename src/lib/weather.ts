@@ -27,6 +27,10 @@ export type CurrentWeather = {
   feelsLike: number;
   humidity: number;
   windMph: number;
+  /** Wind gusts in mph, or null when the feed has none. */
+  windGustMph: number | null;
+  /** Compass point the wind comes from, such as "SE", or empty. */
+  windFrom: string;
   code: number;
   isDay: boolean;
   time: string;
@@ -57,6 +61,8 @@ type OpenMeteoResponse = {
     apparent_temperature?: number;
     relative_humidity_2m?: number;
     wind_speed_10m?: number;
+    wind_gusts_10m?: number;
+    wind_direction_10m?: number;
     weather_code?: number;
     is_day?: number;
   };
@@ -74,7 +80,7 @@ function buildUrl(place: Place): string {
     latitude: String(place.latitude),
     longitude: String(place.longitude),
     current:
-      'temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day',
+      'temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m,weather_code,is_day',
     daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
     temperature_unit: 'fahrenheit',
     wind_speed_unit: 'mph',
@@ -106,6 +112,9 @@ function toSnapshot(data: OpenMeteoResponse): WeatherSnapshot {
       feelsLike: Math.round(current.apparent_temperature ?? current.temperature_2m ?? 0),
       humidity: Math.round(current.relative_humidity_2m ?? 0),
       windMph: Math.round(current.wind_speed_10m ?? 0),
+      windGustMph:
+        typeof current.wind_gusts_10m === 'number' ? Math.round(current.wind_gusts_10m) : null,
+      windFrom: windCompass(current.wind_direction_10m),
       code: current.weather_code ?? 0,
       isDay: (current.is_day ?? 1) === 1,
       time: current.time ?? new Date().toISOString(),
@@ -139,6 +148,13 @@ export async function fetchNearby(): Promise<PlaceWeather[]> {
     }
   });
   return out;
+}
+
+/** "N", "SE" and so on for a wind direction in degrees. */
+function windCompass(degrees: number | undefined): string {
+  if (typeof degrees !== 'number' || !Number.isFinite(degrees)) return '';
+  const points = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  return points[Math.round((((degrees % 360) + 360) % 360) / 45) % 8];
 }
 
 export type Conditions = { label: string; icon: string };

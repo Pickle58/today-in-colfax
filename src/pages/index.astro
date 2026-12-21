@@ -47,6 +47,7 @@ const dateLine = formatLongDate(buildDate);
         <p class="fallback">Loading weather…</p>
       </div>
       <p class="details" id="weather-details"></p>
+      <p class="details air" id="air-quality" aria-live="polite" hidden></p>
       <div class="forecast" id="forecast"></div>
       <div class="nearby" id="nearby" hidden></div>
       <p class="stamp" id="weather-stamp"></p>
@@ -105,6 +106,7 @@ const dateLine = formatLongDate(buildDate);
     type WeatherSnapshot,
   } from '../lib/weather';
   import { fetchAlerts, formatAlertEnd, type WeatherAlert } from '../lib/alerts';
+  import { fetchAirQuality } from '../lib/air';
   import {
     EMPTY_SNAPSHOT,
     EVENT_LINKS,
@@ -221,9 +223,14 @@ const dateLine = formatLongDate(buildDate);
     box.append(icon, text);
 
     if (!details) return;
+    let wind = `Wind ${current.windMph} mph`;
+    if (current.windFrom) wind += ` from ${current.windFrom}`;
+    if (current.windGustMph !== null && current.windGustMph > current.windMph) {
+      wind += `, gusts ${current.windGustMph} mph`;
+    }
     const bits = [
       `Feels like ${current.feelsLike}°`,
-      `Wind ${current.windMph} mph`,
+      wind,
       `Humidity ${current.humidity}%`,
     ];
     const todayRow = daily[0];
@@ -362,6 +369,27 @@ const dateLine = formatLongDate(buildDate);
     } catch {
       // A quiet failure: no banner, and the rest of the page works.
       paintAlerts([]);
+    }
+  }
+
+  async function loadAir(): Promise<void> {
+    const node = el('air-quality');
+    if (!node) return;
+    try {
+      const air = await fetchAirQuality();
+      const bits: string[] = [];
+      if (air.aqi !== null) bits.push(`Air quality: AQI ${air.aqi} (${air.category})`);
+      if (air.pm25 !== null) bits.push(`PM2.5 ${air.pm25} µg/m³`);
+      if (air.pollen) bits.push(`Pollen: ${air.pollen}`);
+      if (!bits.length) {
+        node.hidden = true;
+        return;
+      }
+      node.textContent = bits.join(' · ');
+      node.hidden = false;
+    } catch {
+      // Quiet failure: hide the line and keep the rest of the page working.
+      node.hidden = true;
     }
   }
 
@@ -680,5 +708,6 @@ const dateLine = formatLongDate(buildDate);
 
   void loadAlerts();
   void loadWeather();
+  void loadAir();
   void loadEvents();
 </script>

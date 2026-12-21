@@ -234,6 +234,11 @@ a:hover {
   color: var(--ink-soft);
 }
 
+.details.air {
+  margin-top: 0.3rem;
+  font-variant-numeric: tabular-nums;
+}
+
 .forecast {
   margin-top: 1rem;
   padding-top: 0.35rem;
