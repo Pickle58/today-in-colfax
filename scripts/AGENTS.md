@@ -25,7 +25,7 @@ These Node scripts run at build time, not in the browser. `fetch-events.mjs` rea
 - All dates go through `pacificParts` or `pacificDay` so they read in Colfax time. A date with no time is a Colfax day, not UTC midnight.
 - The town, nearby place, closure and routine patterns match `src/lib/events.ts`. Change both files together and run `npm run check:places`. The `prebuild` step, the daily workflow, and `morning.mjs` run this check first.
 - All iCalendar events use Trumba's `City / Town / Region` field for the town when it is present. Go Nevada County and KNCO cover the whole region, so their events also use that field, or the venue address, for the local place check. A missing or unknown place is dropped there. A single-town feed can keep a venue-only listing through its source town.
-- A calendar that fails is logged as a warning, skipped, and named in the snapshot `failedSources` list so the page can show a quiet note. The build still succeeds.
+- A calendar that fails is logged as a warning, skipped, and named in the snapshot `failedSources` list so the page can show a quiet note. The build still succeeds. The daily workflow's check step prints a GitHub Actions `::warning` annotation for each name in `failedSources`, so a broken feed shows on the run page without failing the run.
 
 ## Gotchas
 
