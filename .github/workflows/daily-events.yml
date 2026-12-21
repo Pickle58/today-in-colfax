@@ -73,6 +73,15 @@ jobs:
             process.exit(1);
           }
           console.log(`Saved events are for today: ${today} (${snapshot.events.length} event(s)).`);
+          // A calendar that could not be read does not fail the build, so warn
+          // here. Each warning shows on the run page as an annotation.
+          const failed = Array.isArray(snapshot.failedSources) ? snapshot.failedSources : [];
+          for (const name of failed) {
+            console.log(`::warning title=Calendar not read::${name} could not be read. Its events are missing until it works again.`);
+          }
+          if (failed.length > 0) {
+            console.log(`${failed.length} calendar(s) could not be read: ${failed.join(', ')}.`);
+          }
           EOF
 
       - name: Build the site

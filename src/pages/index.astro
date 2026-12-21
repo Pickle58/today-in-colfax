@@ -173,7 +173,7 @@ const dateLine = formatLongDate(buildDate);
   }
 
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') reloadOnNewDay();
+    if (document.visibilityState === 'visible' && !reloadOnNewDay()) refreshIfStale();
   });
   armMidnightTimer();
 
@@ -310,6 +310,10 @@ const dateLine = formatLongDate(buildDate);
   const AIRNOW_URL = 'https://www.airnow.gov/';
   let currentAlerts: WeatherAlert[] = [];
   let currentAirNote = '';
+  // True once a fetch has worked, even with no items. After that, a failed
+  // background refresh keeps the banner and air line that are already shown.
+  let alertsLoaded = false;
+  let airLoaded = false;
 
   function paintBanner(): void {
     const box = el('weather-alert');
@@ -383,7 +387,10 @@ const dateLine = formatLongDate(buildDate);
   async function loadAlerts(): Promise<void> {
     try {
       currentAlerts = await fetchAlerts();
+      alertsLoaded = true;
     } catch {
+      // Keep the alerts already on the page after a good fetch.
+      if (alertsLoaded) return;
       // A quiet failure: no banner unless the air note needs one.
       currentAlerts = [];
     }
@@ -394,6 +401,7 @@ const dateLine = formatLongDate(buildDate);
     const node = el('air-quality');
     try {
       const air = await fetchAirQuality();
+      airLoaded = true;
       currentAirNote = airAdvisory(air);
       const bits: string[] = [];
       if (air.aqi !== null) bits.push(`Air quality: AQI ${air.aqi} (${air.category})`);
@@ -404,6 +412,8 @@ const dateLine = formatLongDate(buildDate);
         node.hidden = bits.length === 0;
       }
     } catch {
+      // Keep the air line already on the page after a good fetch.
+      if (airLoaded) return;
       // Quiet failure: hide the line and keep the rest of the page working.
       currentAirNote = '';
       if (node) node.hidden = true;
@@ -422,15 +432,17 @@ const dateLine = formatLongDate(buildDate);
         `Weather updated ${stampTime(snapshot.current.time)} · Open-Meteo`,
       );
     } catch {
-      if (box) {
+      // Keep the last good weather on a background refresh. Show the message
+      // only when there is nothing on the page yet.
+      if (box && !box.querySelector('.temp')) {
         box.textContent = '';
         const message = document.createElement('p');
         message.className = 'fallback';
         message.textContent =
           'Could not reach the weather service just now. Check the connection, then reload.';
         box.append(message);
+        setText('weather-stamp', 'Weather not updated.');
       }
-      setText('weather-stamp', 'Weather not updated.');
     }
 
     await paintNearby().catch(() => {
@@ -608,6 +620,11 @@ const dateLine = formatLongDate(buildDate);
       : base;
   }
 
+  // Live Colfax events from the last good fetch, so a background refresh that
+  // fails keeps the events already on the page.
+  let lastLiveToday: LocalEvent[] | null = null;
+  const lastLiveUpcoming = new Map<string, LocalEvent[]>();
+
   async function loadEvents(): Promise<void> {
     const container = el('events-body');
     if (!container) return;
@@ -662,29 +679,22 @@ const dateLine = formatLongDate(buildDate);
       paintUpcomingWhenReady();
     }
 
-    const todayTask = fetchEventsForDay(today).then(
-      (result) => {
-        failedSources.push(...result.failedSources);
-        paintToday(result.events);
-      },
-      () => {
-        failedSources.push('City of Colfax');
-        paintToday([]);
-      },
-    );
+    const todayTask = fetchEventsForDay(today).then((result) => {
+      failedSources.push(...result.failedSources);
+      const failed = result.failedSources.length > 0;
+      // Keep what is on the page when a good fetch came before it.
+      if (failed && lastLiveToday !== null) return;
+      if (!failed) lastLiveToday = result.events;
+      paintToday(result.events);
+    });
 
     const upcomingTask = Promise.all(
       upcoming.map((day) =>
-        fetchEventsForDay(day).then(
-          (result) => {
-            failedSources.push(...result.failedSources);
-            return { day, events: result.events };
-          },
-          () => {
-            failedSources.push('City of Colfax');
-            return { day, events: [] as LocalEvent[] };
-          },
-        ),
+        fetchEventsForDay(day).then((result) => {
+          failedSources.push(...result.failedSources);
+          if (result.failedSources.length === 0) lastLiveUpcoming.set(day, result.events);
+          return { day, events: lastLiveUpcoming.get(day) ?? [] };
+        }),
       ),
     ).then((byDay) => {
       const liveByDay = new Map(byDay.map((entry) => [entry.day, entry.events]));
@@ -703,4 +713,28 @@ const dateLine = formatLongDate(buildDate);
   void loadWeather();
   void loadAir();
   void loadEvents();
+
+  // Weather, alerts, air and events can change through the day. Refresh them
+  // when the tab is visible and the page data is 30 minutes old or more.
+  const REFRESH_MS = 30 * 60 * 1000;
+  let lastRefresh = Date.now();
+  let refreshing = false;
+
+  async function refreshAll(): Promise<void> {
+    if (refreshing) return;
+    refreshing = true;
+    lastRefresh = Date.now();
+    try {
+      await Promise.allSettled([loadAlerts(), loadWeather(), loadAir(), loadEvents()]);
+    } finally {
+      refreshing = false;
+    }
+  }
+
+  function refreshIfStale(): void {
+    if (document.hidden || refreshing) return;
+    if (Date.now() - lastRefresh >= REFRESH_MS) void refreshAll();
+  }
+
+  window.setInterval(refreshIfStale, 60 * 1000);
 </script>
