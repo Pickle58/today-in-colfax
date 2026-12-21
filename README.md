@@ -64,7 +64,7 @@ To check that the shared place and upcoming day rules in the build script and pa
 npm run check:places
 ```
 
-To run the small Node test suite for the event snapshot helpers, upcoming day rules, deploy hook parsing, and live Colfax event parsing and merging:
+To run the small Node test suite for the iCalendar and RSS parsers, snapshot helpers, upcoming day rules, deploy hook parsing, and live Colfax event parsing, snapshot loading, fetching, and merging:
 
 ```
 npm test
@@ -185,5 +185,5 @@ src/lib/air.ts            Open-Meteo air quality, smoke, and pollen
 src/lib/events.ts         event parsing, live Colfax fetch, fallback links
 src/data/events-snapshot.json   events saved by the last build (not in git)
 scripts/fetch-events.mjs  build-time event fetch
-tests/                    Node built-in tests for scripts
+tests/                    Node built-in tests for scripts and event helpers
 ```

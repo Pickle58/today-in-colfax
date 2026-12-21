@@ -2,7 +2,7 @@
 
 ## Overview
 
-These Node scripts run at build time, not in the browser. `fetch-events.mjs` reads the public calendars that a browser cannot access and saves today's events and the next five days to `src/data/events-snapshot.json`. `morning.mjs` runs that fetch, a full build locally, then calls the Vercel deploy hook when the build passes, and keeps a short log. The daily GitHub workflow runs the same steps in CI as a health check and commits nothing. A pull request workflow runs the place check, fetch, and build before merge. The Deploy workflow then calls the Vercel deploy hook, and Vercel builds and serves the site at https://today-in-colfax.vercel.app.
+These Node scripts run at build time, not in the browser. `fetch-events.mjs` reads the public calendars that a browser cannot access and saves today's events and the next five days to `src/data/events-snapshot.json`. `morning.mjs` runs that fetch, a full build locally, then calls the Vercel deploy hook when the build passes, and keeps a short log. The daily GitHub workflow runs the same steps in CI as a health check and commits nothing. A pull request workflow runs the tests, place check, fetch, and build before merge. The Deploy workflow then calls the Vercel deploy hook, and Vercel builds and serves the site at https://today-in-colfax.vercel.app.
 
 ## Key files
 
@@ -11,7 +11,7 @@ These Node scripts run at build time, not in the browser. `fetch-events.mjs` rea
 | `scripts/fetch-events.mjs` | Reads iCalendar and RSS feeds and the techporch.org events index, filters to local places, writes the snapshot |
 | `scripts/check-place-rules.mjs` | Checks that the shared place, town and upcoming day rules match between `fetch-events.mjs` and `src/lib/events.ts` |
 | `scripts/morning.mjs` | Local refresh, build, and Vercel deploy hook call for a Windows task, writes `logs/morning.log` (kept to 400 lines); exports `readHookFile`, `pickHookValue`, and `checkHookUrl` for tests |
-| `tests/*.test.mjs` | Node built-in tests (`npm test`) for the iCalendar and RSS parsers, snapshot and day helpers in `fetch-events.mjs`, deploy hook parsing in `morning.mjs`, and live Colfax event parsing and merging in `src/lib/events.ts` |
+| `tests/*.test.mjs` | Node built-in tests (`npm test`) for the iCalendar and RSS parsers, snapshot and day helpers in `fetch-events.mjs`, deploy hook parsing in `morning.mjs`, and live Colfax event parsing, snapshot loading, fetching, and merging in `src/lib/events.ts` |
 | `.github/workflows/daily-events.yml` | Daily runs at 11:00 UTC and 15:00 UTC (about 3 and 7 am in Colfax, the second is a back up try), checks the saved events are for today, builds only, commits and deploys nothing; on failure opens or updates one GitHub issue titled `Daily events failed` |
 | `.github/workflows/pull-request.yml` | Pull request checks against `main`: tests, place rules, fetch, and build only; commits and deploys nothing |
 | `.github/workflows/deploy.yml` | Calls the Vercel deploy hook on push to `main`, after a successful Daily events run, and on manual dispatch |
