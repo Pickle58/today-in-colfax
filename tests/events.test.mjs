@@ -4,6 +4,7 @@ import {
   EMPTY_SNAPSHOT,
   combineEvents,
   fetchEventsForDay,
+  groupUpcomingDays,
   parseTribe,
   snapshotEvents,
   snapshotUpcomingEvents,
@@ -203,6 +204,48 @@ test('combineEvents breaks a time tie with the nearer town', () => {
     merged.map((item) => item.town),
     ['Colfax', 'Grass Valley', 'Nevada City'],
   );
+});
+
+test('groupUpcomingDays shows a daily listing once on its first day', () => {
+  const days = ['2026-12-22', '2026-12-23', '2026-12-24'];
+  const events = [
+    localEvent({ day: '2026-12-22', title: 'Daily Zumba', timeLabel: '9:00 am', sortMinutes: 540 }),
+    localEvent({ day: '2026-12-22', title: 'One-time fair', timeLabel: '10:00 am', sortMinutes: 600 }),
+    localEvent({ day: '2026-12-23', title: 'Daily Zumba', timeLabel: '9:00 am', sortMinutes: 540 }),
+    localEvent({
+      day: '2026-12-23',
+      title: 'Daily Zumba',
+      town: 'Grass Valley',
+      townRank: 1,
+      timeLabel: '9:00 am',
+      sortMinutes: 540,
+    }),
+    localEvent({ day: '2026-12-24', title: 'Daily Zumba', timeLabel: '9:00 am', sortMinutes: 540 }),
+    localEvent({ day: '2026-12-24', title: 'Daily Zumba', timeLabel: '6:00 pm', sortMinutes: 1080 }),
+  ];
+
+  const groups = groupUpcomingDays(events, days);
+  assert.deepEqual(
+    groups.map((group) => group.day),
+    ['2026-12-22', '2026-12-23', '2026-12-24'],
+  );
+
+  const [tue, wed, thu] = groups;
+  assert.deepEqual(
+    tue.events.map((event) => event.title),
+    ['Daily Zumba', 'One-time fair'],
+  );
+  assert.deepEqual(tue.events[0].alsoDays, ['2026-12-23', '2026-12-24']);
+  assert.equal(tue.events[1].alsoDays, undefined);
+  assert.deepEqual(
+    wed.events.map((event) => [event.title, event.town]),
+    [['Daily Zumba', 'Grass Valley']],
+  );
+  assert.deepEqual(
+    thu.events.map((event) => [event.title, event.timeLabel]),
+    [['Daily Zumba', '6:00 pm']],
+  );
+  assert.deepEqual(groupUpcomingDays([], days), []);
 });
 
 function savedEvent(overrides = {}) {
