@@ -65,38 +65,58 @@ function buildSummary(text) {
   return `Build ok: ${short}`;
 }
 
-/**
- * Ask Vercel to build and publish the latest main.
- * The hook URL comes from VERCEL_DEPLOY_HOOK_URL, or from .env.deploy when the
- * variable is not set. Only an https URL on vercel.com is used, so a bad file
- * cannot send the request to some other host. The URL is never printed.
- * Returns { ok: true } when the hook accepts the call, { ok: false, reason:
- * 'missing' } when no URL is set, or { ok: false, reason: 'text' } with a
- * short cause (bad URL, timeout, network error, HTTP status). The URL is never
- * printed or logged.
- */
-async function deploy() {
-  let value = (process.env.VERCEL_DEPLOY_HOOK_URL ?? '').trim();
-  if (!value && existsSync(HOOK_FILE)) {
-    for (const row of (await readFile(HOOK_FILE, 'utf8')).split(/\r?\n/)) {
-      const match = row.trim().match(/^VERCEL_DEPLOY_HOOK_URL\s*=\s*(.*)$/);
-      if (match) {
-        value = match[1].trim().replace(/^['"]|['"]$/g, '');
-        break;
-      }
-    }
+/** The hook URL from a .env.deploy file text, or empty when it has none. */
+export function readHookFile(text) {
+  for (const row of String(text ?? '').split(/\r?\n/)) {
+    const match = row.trim().match(/^VERCEL_DEPLOY_HOOK_URL\s*=\s*(.*)$/);
+    if (match) return match[1].trim().replace(/^['"]|['"]$/g, '');
   }
-  if (!value) return { ok: false, reason: 'missing' };
+  return '';
+}
+
+/** The hook URL value: the environment variable wins over the file. */
+export function pickHookValue(envValue, fileText) {
+  const env = String(envValue ?? '').trim();
+  return env || readHookFile(fileText);
+}
+
+/**
+ * Check a hook URL value. Only an https URL on vercel.com is used, so a bad
+ * file cannot send the request to some other host. The reason never contains
+ * the URL.
+ */
+export function checkHookUrl(value) {
+  const raw = String(value ?? '').trim();
+  if (!raw) return { ok: false, reason: 'missing' };
 
   let url;
   try {
-    url = new URL(value);
+    url = new URL(raw);
   } catch {
     return { ok: false, reason: 'the hook URL is not a valid URL' };
   }
   if (url.protocol !== 'https:' || !/(^|\.)vercel\.com$/i.test(url.hostname)) {
     return { ok: false, reason: 'the hook URL must be https on vercel.com' };
   }
+  return { ok: true, url };
+}
+
+/**
+ * Ask Vercel to build and publish the latest main.
+ * The hook URL comes from VERCEL_DEPLOY_HOOK_URL, or from .env.deploy when the
+ * variable is not set. The URL is never printed or logged.
+ * Returns { ok: true } when the hook accepts the call, { ok: false, reason:
+ * 'missing' } when no URL is set, or { ok: false, reason: 'text' } with a
+ * short cause (bad URL, timeout, network error, HTTP status).
+ */
+async function deploy() {
+  let fileText = '';
+  if (!(process.env.VERCEL_DEPLOY_HOOK_URL ?? '').trim() && existsSync(HOOK_FILE)) {
+    fileText = await readFile(HOOK_FILE, 'utf8');
+  }
+  const checked = checkHookUrl(pickHookValue(process.env.VERCEL_DEPLOY_HOOK_URL, fileText));
+  if (!checked.ok) return checked;
+  const url = checked.url;
 
   try {
     const response = await fetch(url, {
@@ -186,4 +206,9 @@ async function main() {
   }
 }
 
-await main();
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await main().catch((error) => {
+    console.error(error?.message ?? error);
+    process.exitCode = 1;
+  });
+}

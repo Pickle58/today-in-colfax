@@ -212,7 +212,7 @@ function addDays(dayKey, days) {
 }
 
 /** The next few Colfax days after today: tomorrow and the four days after. */
-function upcomingDays(today) {
+export function upcomingDays(today) {
   return Array.from({ length: 5 }, (_, index) => addDays(today, index + 1));
 }
 
@@ -413,7 +413,7 @@ function parseIcsDate(rawValue, params) {
   };
 }
 
-function parseIcs(text, source) {
+export function parseIcs(text, source) {
   const sourceTown = source.town;
   const events = [];
   let fields = null;
@@ -549,7 +549,7 @@ function parseIndex(payload, source, days) {
 
 /* ---------- RSS events (Nevada Theatre) ---------- */
 
-function parseRss(xml, source) {
+export function parseRss(xml, source) {
   const events = [];
   const items = xml.match(/<item\b[\s\S]*?<\/item>/gi) ?? [];
 
@@ -641,7 +641,7 @@ function titleKey(title) {
   return title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
-function pickEvents(found, day) {
+export function pickEvents(found, day) {
   const seen = new Set();
   return found
     .filter((event) => event.dayKey === day)
@@ -733,9 +733,11 @@ async function main() {
   );
 }
 
-main().catch((error) => {
-  // A real fault, such as a broken parser or a file that cannot be written.
-  // Do not replace good saved events with an empty file.
-  console.error(`[events] fetch failed: ${error?.message ?? error}`);
-  process.exitCode = 1;
-});
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((error) => {
+    // A real fault, such as a broken parser or a file that cannot be written.
+    // Do not replace good saved events with an empty file.
+    console.error(`[events] fetch failed: ${error?.message ?? error}`);
+    process.exitCode = 1;
+  });
+}
