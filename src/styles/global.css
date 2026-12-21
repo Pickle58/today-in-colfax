@@ -384,6 +384,10 @@ a:hover {
   border-top: 1px solid var(--line);
 }
 
+.event-ended .event-name {
+  color: var(--ink-soft);
+}
+
 .more-events {
   margin-top: 0.85rem;
   padding-top: 0.75rem;

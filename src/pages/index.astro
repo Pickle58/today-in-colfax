@@ -96,6 +96,7 @@ const dateLine = formatLongDate(buildDate);
     formatLongDate,
     formatTime,
     getSunTimes,
+    minutesOfDay,
     msUntilNextDay,
   } from '../lib/sun';
   import {
@@ -114,6 +115,8 @@ const dateLine = formatLongDate(buildDate);
     combineEvents,
     fetchEventsForDay,
     groupUpcomingDays,
+    hasEnded,
+    orderTodayEvents,
     snapshotEvents,
     snapshotUpcomingEvents,
     upcomingDays,
@@ -492,9 +495,15 @@ const dateLine = formatLongDate(buildDate);
 
   /* ---------- events ---------- */
 
-  function eventItem(event: LocalEvent, compact = false, showDay = false): HTMLLIElement {
+  function eventItem(
+    event: LocalEvent,
+    compact = false,
+    showDay = false,
+    minutesNow?: number,
+  ): HTMLLIElement {
+    const ended = minutesNow !== undefined && hasEnded(event, minutesNow);
     const item = document.createElement('li');
-    item.className = 'event';
+    item.className = ended ? 'event event-ended' : 'event';
 
     const name = document.createElement('h3');
     name.className = 'event-name';
@@ -523,6 +532,7 @@ const dateLine = formatLongDate(buildDate);
     if (event.alsoDays?.length) {
       timeText += ` · also ${event.alsoDays.map(weekdayShort).join(', ')}`;
     }
+    if (ended) timeText += ' · ended';
     time.textContent = timeText;
 
     meta.append(town, time);
@@ -551,10 +561,15 @@ const dateLine = formatLongDate(buildDate);
     return item;
   }
 
-  function eventList(events: LocalEvent[], compact = false, showDay = false): HTMLUListElement {
+  function eventList(
+    events: LocalEvent[],
+    compact = false,
+    showDay = false,
+    minutesNow?: number,
+  ): HTMLUListElement {
     const list = document.createElement('ul');
     list.className = compact ? 'events glance-events' : 'events';
-    for (const event of events) list.append(eventItem(event, compact, showDay));
+    for (const event of events) list.append(eventItem(event, compact, showDay, minutesNow));
     return list;
   }
 
@@ -563,6 +578,7 @@ const dateLine = formatLongDate(buildDate);
     events: LocalEvent[],
     compact = false,
     showDay = false,
+    minutesNow?: number,
   ): HTMLDetailsElement {
     const more = document.createElement('details');
     more.className = 'more-events';
@@ -570,7 +586,7 @@ const dateLine = formatLongDate(buildDate);
     const summary = document.createElement('summary');
     summary.textContent = `${label} (${events.length})`;
 
-    more.append(summary, eventList(events, compact, showDay));
+    more.append(summary, eventList(events, compact, showDay, minutesNow));
     return more;
   }
 
@@ -664,6 +680,8 @@ const dateLine = formatLongDate(buildDate);
   // fails keeps the events already on the page.
   let lastLiveToday: LocalEvent[] | null = null;
   const lastLiveUpcoming = new Map<string, LocalEvent[]>();
+  // Set by loadEvents, so the minute timer can mark events that just ended.
+  let refreshTodayStatus: (() => void) | null = null;
 
   async function loadEvents(): Promise<void> {
     const container = el('events-body');
@@ -683,7 +701,10 @@ const dateLine = formatLongDate(buildDate);
     let todayPainted = false;
     let upcomingEvents: LocalEvent[] = [];
     let upcomingLoaded = false;
+    const todayBox = document.createElement('div');
     const upcomingBox = document.createElement('div');
+    let todayBase: LocalEvent[] = [];
+    let shownEndedKey: string | null = null;
 
     function refreshStamp(): void {
       if (todayPainted) setText('events-stamp', stampWithNote(baseStamp, failedSources));
@@ -695,14 +716,35 @@ const dateLine = formatLongDate(buildDate);
       paintNextDays(upcomingBox, upcomingEvents);
     }
 
-    function paintToday(live: LocalEvent[]): void {
-      const events = combineEvents(saved, live);
-      if (events.length > 0) {
-        body.textContent = '';
-        body.append(eventList(events.slice(0, 3)));
+    // Repaint today's list only when an event ends or un-ends, so an open
+    // "More today" stack stays open between changes.
+    function paintTodayBox(): void {
+      if (todayBase.length === 0) return;
+      const minutesNow = minutesOfDay(new Date());
+      const endedKey = todayBase
+        .filter((event) => hasEnded(event, minutesNow))
+        .map((event) => event.title)
+        .join('|');
+      if (endedKey === shownEndedKey) return;
+      shownEndedKey = endedKey;
+      const events = orderTodayEvents(todayBase, minutesNow);
+      todayBox.textContent = '';
+      todayBox.append(eventList(events.slice(0, 3), false, false, minutesNow));
+      const rest = events.slice(3);
+      if (rest.length > 0) {
+        todayBox.append(moreEvents('More today', rest, false, false, minutesNow));
+      }
+    }
 
-        const rest = events.slice(3);
-        if (rest.length > 0) body.append(moreEvents('More today', rest));
+    function paintToday(live: LocalEvent[]): void {
+      // Finished events go last, so current events show first.
+      todayBase = combineEvents(saved, live);
+      shownEndedKey = null;
+      refreshTodayStatus = paintTodayBox;
+      body.textContent = '';
+      if (todayBase.length > 0) {
+        body.append(todayBox);
+        paintTodayBox();
         baseStamp = savedStamp(saved.length + savedUpcoming.length);
       } else {
         paintEventFallback(body);
@@ -776,5 +818,8 @@ const dateLine = formatLongDate(buildDate);
     if (Date.now() - lastRefresh >= REFRESH_MS) void refreshAll();
   }
 
-  window.setInterval(refreshIfStale, 60 * 1000);
+  window.setInterval(() => {
+    refreshTodayStatus?.();
+    refreshIfStale();
+  }, 60 * 1000);
 </script>

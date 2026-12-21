@@ -38,7 +38,7 @@ Type check: `npx astro check`. `npm test` runs the Node built-in test runner for
 - Dates and times always use Colfax time (`America/Los_Angeles`, `dayKey` in `src/lib/sun.ts`), never the visitor's time zone. A page left open reloads at midnight in Colfax time (`msUntilNextDay`), and checks for a new Colfax day when the tab becomes visible again.
 - A network failure never fails the build or breaks the page. Show a calm fallback message and `EVENT_LINKS`. Never invent an event.
 - `src/data/events-snapshot.json` is written by the build and is not in git. The page must build without it (`EMPTY_SNAPSHOT`), and saved events show only when `snapshot.day` equals today in Colfax and fall on today or the next five days.
-- Closure notices are dropped. Weekly repeats and long runs (`routine`) sort after one time events.
+- Closure notices are dropped. Weekly repeats and long runs (`routine`) sort after one time events. Finished events on today's list move below current events and show "ended" (needs `endMinutes`). The same event from two calendars shows once (`sameEvent` in `src/lib/events.ts`).
 - The town and place rules in `scripts/fetch-events.mjs` must match `src/lib/events.ts`.
 - Keep the page calm and accessible: `aria-live` regions, a `<noscript>` fallback, light and dark themes. User facing text is plain and short.
 

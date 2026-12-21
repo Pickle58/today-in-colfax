@@ -5,6 +5,8 @@ import {
   combineEvents,
   fetchEventsForDay,
   groupUpcomingDays,
+  hasEnded,
+  orderTodayEvents,
   parseTribe,
   snapshotEvents,
   snapshotUpcomingEvents,
@@ -79,6 +81,7 @@ test('parseTribe reads live Colfax events in Colfax wall time', () => {
   assert.equal(council.title, 'Colfax City Council Meeting');
   assert.equal(council.town, 'Colfax');
   assert.equal(council.timeLabel, '6:00 pm – 8:00 pm');
+  assert.equal(council.endMinutes, 20 * 60);
   assert.equal(council.sortMinutes, 18 * 60);
   assert.equal(council.note, 'Open meeting at City Hall.');
   assert.equal(council.url, 'https://colfax-ca.gov/event/council');
@@ -92,6 +95,7 @@ test('parseTribe reads live Colfax events in Colfax wall time', () => {
   const fair = parsed[2];
   assert.equal(fair.timeLabel, 'All day');
   assert.equal(fair.sortMinutes, 24 * 60);
+  assert.equal(fair.endMinutes, null);
 });
 
 test('parseTribe drops events with no local place or a bad payload', () => {
@@ -124,6 +128,7 @@ function localEvent(overrides = {}) {
     title: 'Sample event',
     town: 'Colfax',
     timeLabel: '7:00 pm',
+    endMinutes: null,
     note: '',
     url: null,
     sourceName: 'Test source',
@@ -179,6 +184,97 @@ test('combineEvents removes repeats between saved and live lists', () => {
     merged.find((item) => item.title.startsWith('LeGacy'))?.sourceName,
     'Nevada County Arts Council',
   );
+});
+
+test('combineEvents merges the same event from two calendars and keeps its end time', () => {
+  const saved = [
+    localEvent({
+      day: '2026-12-23',
+      title: 'Colfax City Council Meeting',
+      town: 'Colfax',
+      timeLabel: '6:00 pm',
+      sortMinutes: 18 * 60,
+      url: 'https://colfaxchamber.com/events/colfax-city-council-meeting/',
+      sourceName: 'Colfax Area Chamber',
+    }),
+    localEvent({
+      day: '2026-12-23',
+      title: 'Morning Yoga',
+      timeLabel: '9:00 am',
+      sortMinutes: 9 * 60,
+      url: 'https://example.test/yoga',
+    }),
+    localEvent({
+      day: '2026-12-23',
+      title: 'Open Mic',
+      timeLabel: '7:00 pm',
+      sortMinutes: 19 * 60,
+      url: 'https://example.test/event/1/',
+    }),
+  ];
+  const live = [
+    localEvent({
+      day: '2026-12-23',
+      title: 'City Council Meeting',
+      town: 'Colfax',
+      timeLabel: '6:00 pm – 8:00 pm',
+      endMinutes: 20 * 60,
+      sortMinutes: 18 * 60,
+      url: 'https://colfax-ca.gov/event/council',
+      sourceName: 'City of Colfax',
+    }),
+    localEvent({
+      day: '2026-12-23',
+      title: 'Gentle Yoga',
+      timeLabel: '9:00 am',
+      sortMinutes: 9 * 60,
+      url: 'https://example.test/gentle-yoga',
+    }),
+    localEvent({
+      day: '2026-12-23',
+      title: 'Open Mic Night',
+      town: 'Grass Valley',
+      townRank: 1,
+      timeLabel: '8:00 pm',
+      sortMinutes: 20 * 60,
+      url: 'http://www.example.test/event/1#details',
+    }),
+  ];
+
+  const merged = combineEvents(saved, live);
+  assert.deepEqual(
+    merged.map((item) => item.title),
+        ['Morning Yoga', 'Gentle Yoga', 'City Council Meeting', 'Open Mic'],
+  );
+  assert.equal(merged.filter((item) => item.title.startsWith('Open Mic')).length, 1);
+  const council = merged.find((item) => item.sourceName === 'City of Colfax');
+  assert.equal(council.timeLabel, '6:00 pm – 8:00 pm');
+  assert.equal(council.endMinutes, 20 * 60);
+});
+
+test('orderTodayEvents puts finished events last', () => {
+  const events = [
+    localEvent({
+      title: 'Morning class',
+      timeLabel: '9:00 am – 10:00 am',
+      sortMinutes: 9 * 60,
+      endMinutes: 10 * 60,
+    }),
+    localEvent({ title: 'All day fair', timeLabel: 'All day', sortMinutes: 24 * 60 }),
+    localEvent({
+      title: 'Lunch talk',
+      timeLabel: '12:00 pm – 1:00 pm',
+      sortMinutes: 12 * 60,
+      endMinutes: 13 * 60,
+    }),
+  ];
+  const ordered = orderTodayEvents(events, 12 * 60 + 30);
+  assert.deepEqual(
+    ordered.map((item) => item.title),
+    ['All day fair', 'Lunch talk', 'Morning class'],
+  );
+  assert.equal(hasEnded(ordered[0], 12 * 60 + 30), false);
+  assert.equal(hasEnded(ordered[2], 12 * 60 + 30), true);
 });
 
 test('combineEvents puts one-time events first, then routines, each in time order', () => {
@@ -254,6 +350,7 @@ function savedEvent(overrides = {}) {
     title: 'Saved event',
     town: 'Colfax',
     timeLabel: '7:00 pm',
+    endMinutes: null,
     note: '',
     url: null,
     sourceName: 'City of Colfax',
@@ -269,7 +366,11 @@ test('snapshotEvents loads saved events only for today and drops closures', () =
     day: '2026-12-21',
     sources: ['City of Colfax'],
     events: [
-      savedEvent({ title: 'Colfax City Council Meeting', note: 'Open meeting at City Hall.' }),
+      savedEvent({
+        title: 'Colfax City Council Meeting',
+        endMinutes: 20 * 60,
+        note: 'Open meeting at City Hall.',
+      }),
       savedEvent({ title: 'Library Closed', timeLabel: 'All day', sortMinutes: 24 * 60 }),
       savedEvent({
         title: 'Story Time',
@@ -291,11 +392,13 @@ test('snapshotEvents loads saved events only for today and drops closures', () =
   assert.equal(events[0].day, '2026-12-21');
   assert.equal(events[0].townRank, 0);
   assert.equal(events[0].routine, false);
+  assert.equal(events[0].endMinutes, 20 * 60);
 
   const old = events[1];
   assert.equal(old.title, 'Story Time');
   assert.equal(old.town, 'Nevada County');
   assert.equal(old.sortMinutes, 24 * 60);
+  assert.equal(old.endMinutes, null);
   assert.equal(old.routine, true);
   assert.equal(old.url, null);
   assert.equal(old.sourceName, '');

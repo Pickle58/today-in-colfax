@@ -11,6 +11,7 @@ function event(overrides = {}) {
     note: '',
     url: null,
     sortMinutes: 19 * 60,
+    endMinutes: null,
     routine: false,
     sourceName: 'Test calendar',
     sourceUrl: 'https://example.test/calendar',
@@ -132,6 +133,7 @@ test('parseIcs converts UTC times to Colfax time, even across a day', () => {
   const [parsed] = parseIcs(ics, { town: 'Nevada City' });
   assert.equal(parsed.dayKey, '2026-12-21');
   assert.equal(parsed.timeLabel, '7:30 pm – 9:30 pm');
+  assert.equal(parsed.endMinutes, 21 * 60 + 30);
   assert.equal(parsed.sortMinutes, 19 * 60 + 30);
   assert.equal(parsed.town, 'Nevada City');
 });
@@ -175,6 +177,7 @@ test('parseIcs reads all-day events with and without VALUE=DATE', () => {
   assert.equal(parsed.length, 2);
   for (const item of parsed) {
     assert.equal(item.timeLabel, 'All day');
+    assert.equal(item.endMinutes, null);
     assert.equal(item.sortMinutes, 24 * 60);
   }
   assert.deepEqual(
@@ -199,6 +202,7 @@ test('parseIcs skips an alarm and ignores an end on another day', () => {
   const [parsed] = parseIcs(ics, { town: 'Grass Valley' });
   assert.equal(parsed.title, 'Main Event');
   assert.equal(parsed.timeLabel, '7:00 pm');
+  assert.equal(parsed.endMinutes, null);
 });
 
 test('parseIcs filters regional feeds by town and keeps local events', () => {
