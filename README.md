@@ -27,9 +27,14 @@ npm run dev
 
 Open http://localhost:4321.
 
-The page reads the weather (Open-Meteo) and the City of Colfax calendar in your
-browser on every visit. Sunrise and sunset are computed from Colfax's latitude
-and longitude, so that works with no network.
+The page reads the weather (Open-Meteo), active weather alerts (National
+Weather Service) and the City of Colfax calendar in your browser on every
+visit. Sunrise and sunset are computed from Colfax's latitude and longitude,
+so that works with no network.
+
+The weather alert banner shows when the National Weather Service has an active
+alert for Colfax. With no alert, or when the feed cannot be read, the banner
+stays hidden and the rest of the page works as usual.
 
 ## Build
 
@@ -101,11 +106,18 @@ history live in the Vercel dashboard.
 
 ## Daily refresh on GitHub
 
-`.github/workflows/daily-events.yml` runs every morning at 14:00 UTC, which is
-about 6 in the morning in Colfax in winter and 7 in summer. It fetches the
-calendars and builds the site as a health check. It commits nothing and pushes
-nothing. When it succeeds, the Deploy workflow runs and asks Vercel to publish
-a fresh build, which fetches its own events.
+`.github/workflows/daily-events.yml` runs every morning at 11:00 UTC (about 3
+am in Colfax in winter, 4 in summer) and again at 15:00 UTC (about 7 am in
+winter, 8 in summer) as a back up try, because GitHub can start scheduled runs
+hours late. It fetches the calendars, checks that the saved events are for
+today in Colfax time, and builds the site as a health check. It commits
+nothing and pushes nothing. When it succeeds, the Deploy workflow runs and asks
+Vercel to publish a fresh build, which fetches its own events.
+
+If the daily workflow fails, its last step opens a GitHub issue titled "Daily
+events failed" with a link to the failed run, or adds a comment to the open
+issue. No new secret or account is needed. Fix the cause, then run the workflow
+again and close the issue when the site is fresh.
 
 To run it by hand: open the repo on GitHub, go to Actions, open "Daily events",
 and click "Run workflow". Only one run happens at a time.
