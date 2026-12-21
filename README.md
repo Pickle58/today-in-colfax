@@ -27,10 +27,13 @@ npm run dev
 
 Open http://localhost:4321.
 
-The page reads the weather (Open-Meteo), active weather alerts (National
-Weather Service) and the City of Colfax calendar in your browser on every
-visit. Sunrise and sunset are computed from Colfax's latitude and longitude,
-so that works with no network.
+The page reads the weather and air quality (Open-Meteo), active weather alerts
+(National Weather Service) and the City of Colfax calendar in your browser on
+every visit. Air quality shows the US AQI, fine smoke particles (PM2.5), and the
+highest pollen reading when the feed reports one. Wind shows the direction and
+gusts. If the air quality feed cannot be read, the small line stays hidden and
+the rest of the page works as usual. Sunrise and sunset are computed from
+Colfax's latitude and longitude, so that works with no network.
 
 The weather alert banner shows when the National Weather Service has an active
 alert for Colfax. With no alert, or when the feed cannot be read, the banner
@@ -167,6 +170,7 @@ src/layouts/Layout.astro  shared HTML shell and link preview tags
 src/styles/global.css     all styling, light and dark
 src/lib/sun.ts            sunrise and sunset, always in Colfax time
 src/lib/weather.ts        Open-Meteo weather and forecast
+src/lib/air.ts            Open-Meteo air quality, smoke, and pollen
 src/lib/events.ts         event parsing, live Colfax fetch, fallback links
 src/data/events-snapshot.json   events saved by the last build (not in git)
 scripts/fetch-events.mjs  build-time event fetch
