@@ -64,7 +64,7 @@ To check that the shared place and upcoming day rules in the build script and pa
 npm run check:places
 ```
 
-To run the small Node test suite for the event snapshot helpers, upcoming day rules, and deploy hook parsing:
+To run the small Node test suite for the event snapshot helpers, upcoming day rules, deploy hook parsing, and live Colfax event parsing and merging:
 
 ```
 npm test
