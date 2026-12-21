@@ -17,6 +17,8 @@ export type LocalEvent = {
   town: string;
   /** "7:00 pm", "3:30 – 6:30 pm" or "All day". */
   timeLabel: string;
+  /** Minutes after midnight when it ends on the same day, or null when unknown. */
+  endMinutes: number | null;
   /** One short line about the event. */
   note: string;
   url: string | null;
@@ -49,6 +51,8 @@ export type SnapshotEvent = {
   title: string;
   town: string;
   timeLabel: string;
+  /** Optional, so older snapshot files still load. */
+  endMinutes?: number | null;
   note: string;
   url: string | null;
   sourceName?: string;
@@ -130,6 +134,7 @@ type RawEvent = {
   title: string;
   town: string;
   timeLabel: string;
+  endMinutes: number | null;
   note: string;
   url: string | null;
   sourceName: string;
@@ -257,11 +262,16 @@ function savedEvents(list: SnapshotEvent[]): LocalEvent[] {
     if (!title || CLOSURE.test(title)) continue;
     const town = String(saved.town ?? '').trim() || 'Nevada County';
     const timeLabel = String(saved.timeLabel ?? '').trim();
+    const endMinutes =
+      typeof saved.endMinutes === 'number' && Number.isFinite(saved.endMinutes)
+        ? saved.endMinutes
+        : null;
     const note = String(saved.note ?? '').trim();
     events.push({
       title,
       town,
       timeLabel,
+      endMinutes,
       note,
       url: saved.url ? String(saved.url) : null,
       sourceName: String(saved.sourceName ?? '').trim(),
@@ -301,17 +311,78 @@ function titleKey(title: string): string {
   return title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
+/** Link without protocol, "www.", a fragment or a trailing slash. */
+function linkKey(url: string | null): string {
+  if (!url) return '';
+  return url
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .replace(/^www\./, '')
+    .replace(/#.*$/, '')
+    .replace(/\/+$/, '');
+}
+
+/** Words left out when comparing titles, so "Colfax City Council" matches "City Council". */
+const TITLE_MINOR = new Set([
+  'a',
+  'an',
+  'and',
+  'at',
+  'by',
+  'for',
+  'from',
+  'in',
+  'of',
+  'on',
+  'or',
+  'presents',
+  'presented',
+  'the',
+  'to',
+  'with',
+]);
+
+function meaningfulTitleWords(title: string): string[] {
+  return titleKey(title)
+    .split(' ')
+    .filter((word) => word && !TITLE_MINOR.has(word));
+}
+
+/**
+ * True when two listings look like the same event on the same day: the same
+ * link, the same title in the same town, or the same town and start time where
+ * every meaningful word of the shorter title is in the longer one (two or more
+ * words). One shared word is not enough, so "Morning Yoga" and "Gentle Yoga"
+ * stay apart.
+ */
+function sameEvent(a: LocalEvent, b: LocalEvent): boolean {
+  if (a.day !== b.day) return false;
+  const aLink = linkKey(a.url);
+  if (aLink && aLink === linkKey(b.url)) return true;
+  if (a.town.toLowerCase() !== b.town.toLowerCase()) return false;
+  if (titleKey(a.title) === titleKey(b.title)) return true;
+  if (a.sortMinutes !== b.sortMinutes || a.sortMinutes >= 24 * 60) return false;
+  const aWords = meaningfulTitleWords(a.title);
+  const bWords = meaningfulTitleWords(b.title);
+  const [shorter, longer] =
+    aWords.length <= bWords.length ? [aWords, new Set(bWords)] : [bWords, new Set(aWords)];
+  return shorter.length >= 2 && shorter.every((word) => longer.has(word));
+}
+
 /** Join event lists, drop repeats, and put the day in time order. */
 export function combineEvents(...groups: LocalEvent[][]): LocalEvent[] {
-  const seen = new Set<string>();
   const all: LocalEvent[] = [];
 
   for (const group of groups) {
     for (const event of group) {
-      const key = `${titleKey(event.title)}|${event.town.toLowerCase()}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      all.push(event);
+      const match = all.findIndex((other) => sameEvent(other, event));
+      if (match === -1) {
+        all.push(event);
+      } else if (all[match].endMinutes == null && event.endMinutes != null) {
+        // Keep the copy that knows when the event ends.
+        all[match] = event;
+      }
     }
   }
 
@@ -324,6 +395,19 @@ export function combineEvents(...groups: LocalEvent[][]): LocalEvent[] {
       a.townRank - b.townRank,
   );
   return all;
+}
+
+/** True when the event has a known end time and it is at or before now. */
+export function hasEnded(event: LocalEvent, minutesNow: number): boolean {
+  return typeof event.endMinutes === 'number' && event.endMinutes <= minutesNow;
+}
+
+/** Today's events with finished ones last, so current events show first. */
+export function orderTodayEvents(events: LocalEvent[], minutesNow: number): LocalEvent[] {
+  return [
+    ...events.filter((event) => !hasEnded(event, minutesNow)),
+    ...events.filter((event) => hasEnded(event, minutesNow)),
+  ];
 }
 
 /** Key for the same listing on other days: title, town and time. */
@@ -377,6 +461,7 @@ function buildEvent(raw: RawEvent): LocalEvent | null {
     title,
     town: raw.town || 'Nevada County',
     timeLabel: raw.timeLabel,
+    endMinutes: raw.endMinutes,
     note: cleanNote(raw.note, title),
     url: raw.url,
     sourceName: raw.sourceName,
@@ -428,6 +513,7 @@ export function parseTribe(data: unknown, source: Source, day: string): RawEvent
       title: toText(item.title),
       town: detectTown(`${place} ${toText(item.description)}`, sourceTown),
       timeLabel: allDay ? 'All day' : timeRange(minutes, endMinutes, false),
+      endMinutes: allDay ? null : endMinutes,
       note: toText(item.description),
       url: item.url ?? null,
       sourceName: source.name,

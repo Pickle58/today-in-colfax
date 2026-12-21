@@ -153,7 +153,9 @@ and click "Run workflow". Only one run happens at a time.
 - On every visit: the City of Colfax calendar for today and the next five days,
   read in the browser.
 - The page shows the first three events for today. The rest sit behind a
-  "More today" toggle. A short "Next few days" list below groups up to two
+  "More today" toggle. An event that has already ended (its end time is known
+  and has passed in Colfax time) moves below current events and shows "ended"
+  after the time, with a lighter look. A short "Next few days" list below groups up to two
   events under each of the next five days, with more behind "More in the next
   few days". An event that runs on several days with the same title, town and
   time shows once, on its first day, with the other days listed after the time
@@ -161,6 +163,10 @@ and click "Run workflow". Only one run happens at a time.
 - Saved events are shown only when the build is for today and fall on today or
   the next five days. An older page shows no saved events, so a stale event is
   never shown as today's.
+- The same event listed by two calendars shows once. Listings match on the same
+  day when they share a link, or have the same title in the same town, or have
+  the same town and start time with all meaningful words of the shorter title
+  in the longer one (two or more words). One shared word is not enough.
 - An event with no direct link shows a quiet link to the calendar it came from,
   so every event has somewhere useful to go.
 - If a calendar fails during the build or a live check fails, the page still

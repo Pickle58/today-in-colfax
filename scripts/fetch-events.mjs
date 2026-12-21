@@ -445,6 +445,7 @@ export function parseIcs(text, source) {
       const start = parseIcsDate(current.DTSTART ?? '', current['DTSTART@'] ?? '');
       const end = parseIcsDate(current.DTEND ?? '', current['DTEND@'] ?? '');
       if (!start) continue;
+      const endMinutes = !start.allDay && end && end.dayKey === start.dayKey ? end.minutes : null;
 
       const title = unescapeIcs(current.SUMMARY ?? '');
       if (!title) continue;
@@ -464,11 +465,8 @@ export function parseIcs(text, source) {
       events.push({
         title: title.replace(/\s+/g, ' '),
         town: detectTown(region, '') || detectTown(place, sourceTown),
-        timeLabel: timeRange(
-          start.minutes,
-          end && end.dayKey === start.dayKey ? end.minutes : null,
-          start.allDay,
-        ),
+        timeLabel: timeRange(start.minutes, endMinutes, start.allDay),
+        endMinutes,
         note: cleanNote(description, title),
         routine: saysRoutine(title, description),
         url: /^https?:\/\//.test(eventUrl) ? eventUrl : null,
@@ -519,22 +517,21 @@ function parseIndex(payload, source, days) {
     const ongoing = Boolean(item.ongoing);
     const allDay = Boolean(item.allDay) || ongoing;
     let timeLabel = 'All day';
+    let endMinutes = null;
     if (ongoing && end) {
       // A plain end date marks the first day after the run, so step back one.
       const lastDay = endIsDateOnly ? addDays(end.dayKey, -1) : end.dayKey;
       timeLabel = `Through ${shortDate(lastDay)}`;
     } else if (!allDay && start) {
-      timeLabel = timeRange(
-        start.minutes,
-        end && end.dayKey === start.dayKey ? end.minutes : null,
-        false,
-      );
+      endMinutes = end && end.dayKey === start.dayKey ? end.minutes : null;
+      timeLabel = timeRange(start.minutes, endMinutes, false);
     }
 
     events.push({
       title: title.replace(/\s+/g, ' '),
       town: detectTown(venue, match.town),
       timeLabel,
+      endMinutes,
       note: cleanNote(String(item.summary ?? ''), title),
       routine: saysRoutine(title, item.summary),
       url: typeof item.url === 'string' && /^https?:/.test(item.url) ? item.url : null,
@@ -575,6 +572,7 @@ export function parseRss(xml, source) {
       title: title.replace(/\s+/g, ' '),
       town,
       timeLabel: clockLabel(when.minutes),
+      endMinutes: null,
       note: cleanNote(description, title),
       routine: saysRoutine(title, description),
       url: /^https?:\/\//.test(link) ? link : null,
@@ -658,6 +656,7 @@ export function pickEvents(found, day) {
         title,
         town,
         timeLabel,
+        endMinutes,
         note,
         url,
         sortMinutes,
@@ -669,6 +668,7 @@ export function pickEvents(found, day) {
         title,
         town: town || 'Nevada County',
         timeLabel,
+        endMinutes: endMinutes ?? null,
         note,
         url,
         sourceName,

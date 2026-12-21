@@ -142,6 +142,18 @@ export function dayKey(date: Date, timeZone: string = COLFAX.timeZone): string {
   return `${get('year')}-${get('month')}-${get('day')}`;
 }
 
+/** Minutes after midnight in a time zone. */
+export function minutesOfDay(date: Date, timeZone: string = COLFAX.timeZone): number {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date);
+  const get = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? 0);
+  return get('hour') * 60 + get('minute');
+}
+
 /** Offset of a time zone from UTC in milliseconds at the given instant. */
 function zoneOffset(ms: number, timeZone: string): number {
   const parts = new Intl.DateTimeFormat('en-CA', {
