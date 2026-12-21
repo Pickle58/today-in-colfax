@@ -45,6 +45,10 @@ const previewImage = `${siteUrl}/og-image.png`;
           var saved = localStorage.getItem('theme');
           if (saved === 'light' || saved === 'dark') {
             document.documentElement.dataset.theme = saved;
+            var color = saved === 'dark' ? '#1b1917' : '#faf6ee';
+            document.querySelectorAll('meta[name="theme-color"]').forEach(function (meta) {
+              meta.setAttribute('content', color);
+            });
           }
         } catch (e) {}
       })();
