@@ -1,8 +1,8 @@
 # Today in Colfax
 
 A small, calm start page for Colfax, California. It shows the date, sunrise and
-sunset, today's weather, a short forecast, and what is on today, tomorrow and
-this weekend in Colfax, Grass Valley and Nevada City.
+sunset, today's weather, a short forecast, and what is on today and in the next
+few days in Colfax, Grass Valley and Nevada City.
 
 Live site: https://today-in-colfax.vercel.app
 
@@ -58,7 +58,7 @@ To refresh only the saved events, without a full build:
 npm run events:build
 ```
 
-To check that the shared place and weekend date rules in the build script and page still match:
+To check that the shared place and upcoming day rules in the build script and page still match:
 
 ```
 npm run check:places
@@ -138,25 +138,21 @@ and click "Run workflow". Only one run happens at a time.
   Center for the Arts, and the Curious Forge do not allow a build server to
   read their own pages, so their events are taken from the public county
   events index at techporch.org and filtered to those venues. The build saves
-  events for today, tomorrow, and the weekend days after tomorrow.
+  events for today and the next five days.
 - Reviewed but not added: Historic Colfax and Crossroads Church block the
   build server with Cloudflare; Sierra College's feed had no local campus
   events in the next two months; the separate county library branch feeds
   repeat the all-branch feed; school district feeds list mostly closures and
   internal school notices. The City of Colfax calendar is read live instead.
-- On every visit: the City of Colfax calendar for today, tomorrow and the
-  weekend days after tomorrow, read in the browser.
+- On every visit: the City of Colfax calendar for today and the next five days,
+  read in the browser.
 - The page shows the first three events for today. The rest sit behind a
-  "More today" toggle. A short "Tomorrow" glance below shows up to three events
-  for tomorrow, with more behind "More tomorrow".
-- A compact "This weekend" glance sits under Tomorrow when there are weekend
-  events beyond tomorrow. It shows up to three events with their day, and more
-  behind "More this weekend". On Friday it shows Sunday only. On Saturday and
-  Sunday it stays hidden because Today and Tomorrow already cover the weekend.
-- Saved events are shown only when the build is for today and its tomorrow date
-  matches. Saved weekend events also must fall on the weekend days after
-  tomorrow. An older page shows no saved events, so a stale event is never shown
-  as today's.
+  "More today" toggle. A short "Next few days" list below groups up to two
+  events under each of the next five days, with more behind "More in the next
+  few days".
+- Saved events are shown only when the build is for today and fall on today or
+  the next five days. An older page shows no saved events, so a stale event is
+  never shown as today's.
 - An event with no direct link shows a quiet link to the calendar it came from,
   so every event has somewhere useful to go.
 - If a calendar fails during the build or a live check fails, the page still

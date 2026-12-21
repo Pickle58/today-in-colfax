@@ -23,11 +23,11 @@ npm run build
 # Refresh saved events only / morning refresh and build
 npm run events:build
 npm run morning
-# Check shared place, town and weekend rules
+# Check shared place, town and upcoming day rules
 npm run check:places
 ```
 
-Type check: `npx astro check`. There is no test suite; `npm run check:places` checks the shared place and weekend date rules. Specs live in `docs/specs/` (`NNNN-title.md`), starting with `0001-live-site-and-deploy.md`.
+Type check: `npx astro check`. There is no test suite; `npm run check:places` checks the shared place and upcoming day rules. Specs live in `docs/specs/` (`NNNN-title.md`), starting with `0001-live-site-and-deploy.md`.
 
 ## Rules
 
@@ -35,7 +35,7 @@ Type check: `npx astro check`. There is no test suite; `npm run check:places` ch
 - Weather, wind details, and air quality (Open-Meteo, free, no key), active weather alerts (National Weather Service, free, no key) and the City of Colfax calendar load in the browser on each visit. Sunrise and sunset are computed locally in `src/lib/sun.ts`. The alert banner also shows a short smoke/air note when US AQI is 101 or higher or PM2.5 is 35.5 µg/m³ or higher (`airAdvisory` in `src/lib/air.ts`). A failed alert fetch hides the alert part, a failed air quality fetch hides its line and note, and neither breaks the page.
 - Dates and times always use Colfax time (`America/Los_Angeles`, `dayKey` in `src/lib/sun.ts`), never the visitor's time zone. A page left open reloads at midnight in Colfax time (`msUntilNextDay`), and checks for a new Colfax day when the tab becomes visible again.
 - A network failure never fails the build or breaks the page. Show a calm fallback message and `EVENT_LINKS`. Never invent an event.
-- `src/data/events-snapshot.json` is written by the build and is not in git. The page must build without it (`EMPTY_SNAPSHOT`), and saved events show only when `snapshot.day` equals today in Colfax.
+- `src/data/events-snapshot.json` is written by the build and is not in git. The page must build without it (`EMPTY_SNAPSHOT`), and saved events show only when `snapshot.day` equals today in Colfax and fall on today or the next five days.
 - Closure notices are dropped. Weekly repeats and long runs (`routine`) sort after one time events.
 - The town and place rules in `scripts/fetch-events.mjs` must match `src/lib/events.ts`.
 - Keep the page calm and accessible: `aria-live` regions, a `<noscript>` fallback, light and dark themes. User facing text is plain and short.

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Check that the shared town, place and weekend date rules in the build script
+ * Check that the shared town, place and upcoming day rules in the build script
  * and the page have not drifted apart. Uses Node built ins only.
  */
 
@@ -65,14 +65,10 @@ const cases = [
   ['Some Venue', '', false],
 ];
 
-const weekendCases = [
-  ['2026-12-21', ['2026-12-26', '2026-12-27']],
-  ['2026-12-24', ['2026-12-26', '2026-12-27']],
-  ['2026-12-25', ['2026-12-27']],
-  ['2026-12-26', []],
-  ['2026-12-27', []],
-  ['2026-12-31', ['2027-01-02', '2027-01-03']],
-  ['2027-01-01', ['2027-01-03']],
+const upcomingCases = [
+  ['2026-12-21', ['2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26']],
+  ['2026-12-31', ['2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04', '2027-01-05']],
+  ['2028-02-28', ['2028-02-29', '2028-03-01', '2028-03-02', '2028-03-03', '2028-03-04']],
 ];
 
 try {
@@ -99,10 +95,10 @@ try {
   }
 
   if (
-    functionBody(build.source, 'weekendDays', build.path) !==
-    functionBody(page.source, 'weekendDays', page.path)
+    functionBody(build.source, 'upcomingDays', build.path) !==
+    functionBody(page.source, 'upcomingDays', page.path)
   ) {
-    fail(`weekendDays differs between ${build.path} and ${page.path}`);
+    fail(`upcomingDays differs between ${build.path} and ${page.path}`);
   }
 
   const isLocalPlace = new Function(
@@ -121,17 +117,17 @@ try {
   }
 
   for (const file of [build, page]) {
-    const weekendDays = new Function(
+    const upcomingDays = new Function(
       "const pad = (value) => String(value).padStart(2, '0');" +
         plainFunction(file.source, 'addDays', file.path) +
-        plainFunction(file.source, 'weekendDays', file.path) +
-        'return weekendDays;',
+        plainFunction(file.source, 'upcomingDays', file.path) +
+        'return upcomingDays;',
     )();
-    for (const [day, expected] of weekendCases) {
-      const actual = weekendDays(day);
+    for (const [day, expected] of upcomingCases) {
+      const actual = upcomingDays(day);
       if (JSON.stringify(actual) !== JSON.stringify(expected)) {
         fail(
-          `weekendDays(${JSON.stringify(day)}) in ${file.path} should be ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`,
+          `upcomingDays(${JSON.stringify(day)}) in ${file.path} should be ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`,
         );
       }
     }
@@ -142,6 +138,6 @@ try {
 
 if (!process.exitCode) {
   console.log(
-    `[places] shared place, town and weekend rules match (${cases.length} place cases, ${weekendCases.length} weekend cases passed)`,
+    `[places] shared place, town and upcoming day rules match (${cases.length} place cases, ${upcomingCases.length} upcoming day cases passed)`,
   );
 }

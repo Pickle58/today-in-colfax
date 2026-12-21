@@ -12,7 +12,7 @@ const dateLine = formatLongDate(buildDate);
 
 <Layout
   title="Today in Colfax"
-  description="A calm start page for Colfax, California: the date, sunrise and sunset, local weather, and what is on today, tomorrow and this weekend."
+  description="A calm start page for Colfax, California: the date, sunrise and sunset, local weather, and what is on today and in the next few days."
 >
   <header class="masthead">
     <p class="eyebrow">Today in Colfax</p>
@@ -112,11 +112,9 @@ const dateLine = formatLongDate(buildDate);
     EVENT_LINKS,
     combineEvents,
     fetchEventsForDay,
-    nextDay,
     snapshotEvents,
-    snapshotTomorrowEvents,
-    snapshotWeekendEvents,
-    weekendDays,
+    snapshotUpcomingEvents,
+    upcomingDays,
     type EventsSnapshot,
     type LocalEvent,
   } from '../lib/events';
@@ -142,7 +140,6 @@ const dateLine = formatLongDate(buildDate);
 
   const now = new Date();
   const today = dayKey(now);
-  const tomorrow = nextDay(today);
 
   /* ---------- date and sun ---------- */
 
@@ -501,7 +498,7 @@ const dateLine = formatLongDate(buildDate);
 
   function eventList(events: LocalEvent[], compact = false, showDay = false): HTMLUListElement {
     const list = document.createElement('ul');
-    list.className = compact ? 'events tomorrow-events' : 'events';
+    list.className = compact ? 'events glance-events' : 'events';
     for (const event of events) list.append(eventItem(event, compact, showDay));
     return list;
   }
@@ -522,37 +519,34 @@ const dateLine = formatLongDate(buildDate);
     return more;
   }
 
-  function paintGlance(
-    container: HTMLElement,
-    events: LocalEvent[],
-    className: string,
-    titleText: string,
-    moreLabel: string,
-    showDay = false,
-  ): void {
+  function paintNextDays(container: HTMLElement, events: LocalEvent[]): void {
     if (events.length === 0) return;
 
     const section = document.createElement('div');
-    section.className = className;
+    section.className = 'next-days';
 
     const title = document.createElement('h3');
     title.className = 'glance-title';
-    title.textContent = titleText;
+    title.textContent = 'Next few days';
+    section.append(title);
 
-    section.append(title, eventList(events.slice(0, 3), true, showDay));
+    const rest: LocalEvent[] = [];
+    for (const day of upcomingDays(today)) {
+      const dayEvents = events.filter((event) => event.day === day);
+      if (dayEvents.length === 0) continue;
 
-    const rest = events.slice(3);
-    if (rest.length > 0) section.append(moreEvents(moreLabel, rest, true, showDay));
+      const dayTitle = document.createElement('h4');
+      dayTitle.className = 'next-day-title';
+      dayTitle.textContent = `${weekdayShort(day)}, ${shortDay(day)}`;
+      section.append(dayTitle, eventList(dayEvents.slice(0, 2), true));
+      rest.push(...dayEvents.slice(2));
+    }
+
+    if (rest.length > 0) {
+      section.append(moreEvents('More in the next few days', rest, true, true));
+    }
 
     container.append(section);
-  }
-
-  function paintTomorrow(container: HTMLElement, events: LocalEvent[]): void {
-    paintGlance(container, events, 'tomorrow', 'Tomorrow', 'More tomorrow');
-  }
-
-  function paintWeekend(container: HTMLElement, events: LocalEvent[]): void {
-    paintGlance(container, events, 'weekend', 'This weekend', 'More this weekend', true);
   }
 
   function paintEventFallback(container: HTMLElement): void {
@@ -621,9 +615,8 @@ const dateLine = formatLongDate(buildDate);
 
     // Events saved by the build. They are used only when the build is for today.
     const saved = snapshotEvents(eventsSnapshot as EventsSnapshot, today);
-    const savedTomorrow = snapshotTomorrowEvents(eventsSnapshot as EventsSnapshot, today);
-    const savedWeekend = snapshotWeekendEvents(eventsSnapshot as EventsSnapshot, today);
-    const weekend = weekendDays(today);
+    const savedUpcoming = snapshotUpcomingEvents(eventsSnapshot as EventsSnapshot, today);
+    const upcoming = upcomingDays(today);
     const failedSources =
       eventsSnapshot.day === today && Array.isArray(eventsSnapshot.failedSources)
         ? [...eventsSnapshot.failedSources]
@@ -631,29 +624,18 @@ const dateLine = formatLongDate(buildDate);
 
     let baseStamp = '';
     let todayPainted = false;
-    let tomorrowEvents: LocalEvent[] = [];
-    let weekendLoaded = weekend.length === 0;
-    const tomorrowBox = document.createElement('div');
-    const weekendBox = document.createElement('div');
-    const weekendByDay = new Map<string, LocalEvent[]>();
-    for (const day of weekend) {
-      weekendByDay.set(day, savedWeekend.filter((event) => event.day === day));
-    }
+    let upcomingEvents: LocalEvent[] = [];
+    let upcomingLoaded = false;
+    const upcomingBox = document.createElement('div');
 
     function refreshStamp(): void {
       if (todayPainted) setText('events-stamp', stampWithNote(baseStamp, failedSources));
     }
 
-    function paintTomorrowWhenReady(): void {
-      if (!todayPainted) return;
-      tomorrowBox.textContent = '';
-      paintTomorrow(tomorrowBox, tomorrowEvents);
-    }
-
-    function paintWeekendWhenReady(): void {
-      if (!todayPainted || !weekendLoaded) return;
-      weekendBox.textContent = '';
-      paintWeekend(weekendBox, weekend.flatMap((day) => weekendByDay.get(day) ?? []));
+    function paintUpcomingWhenReady(): void {
+      if (!todayPainted || !upcomingLoaded) return;
+      upcomingBox.textContent = '';
+      paintNextDays(upcomingBox, upcomingEvents);
     }
 
     function paintToday(live: LocalEvent[]): void {
@@ -664,7 +646,7 @@ const dateLine = formatLongDate(buildDate);
 
         const rest = events.slice(3);
         if (rest.length > 0) body.append(moreEvents('More today', rest));
-        baseStamp = savedStamp(saved.length + savedTomorrow.length + savedWeekend.length);
+        baseStamp = savedStamp(saved.length + savedUpcoming.length);
       } else {
         paintEventFallback(body);
         baseStamp =
@@ -674,11 +656,10 @@ const dateLine = formatLongDate(buildDate);
               ? 'The links above always work.'
               : 'The calendars checked have nothing listed for today.';
       }
-      body.append(tomorrowBox, weekendBox);
+      body.append(upcomingBox);
       todayPainted = true;
       refreshStamp();
-      paintTomorrowWhenReady();
-      paintWeekendWhenReady();
+      paintUpcomingWhenReady();
     }
 
     const todayTask = fetchEventsForDay(today).then(
@@ -692,39 +673,30 @@ const dateLine = formatLongDate(buildDate);
       },
     );
 
-    const tomorrowTask = fetchEventsForDay(tomorrow).then(
-      (result) => {
-        failedSources.push(...result.failedSources);
-        tomorrowEvents = combineEvents(savedTomorrow, result.events);
-        refreshStamp();
-        paintTomorrowWhenReady();
-      },
-      () => {
-        failedSources.push('City of Colfax');
-        refreshStamp();
-      },
-    );
-
-    const weekendTask = Promise.all(
-      weekend.map((day) =>
+    const upcomingTask = Promise.all(
+      upcoming.map((day) =>
         fetchEventsForDay(day).then(
           (result) => {
             failedSources.push(...result.failedSources);
-            const live = result.events.map((event) => ({ ...event, day }));
-            weekendByDay.set(day, combineEvents(weekendByDay.get(day) ?? [], live));
+            return { day, events: result.events };
           },
           () => {
             failedSources.push('City of Colfax');
+            return { day, events: [] as LocalEvent[] };
           },
         ),
       ),
-    ).then(() => {
-      weekendLoaded = true;
+    ).then((byDay) => {
+      const liveByDay = new Map(byDay.map((entry) => [entry.day, entry.events]));
+      upcomingEvents = upcoming.flatMap((day) =>
+        combineEvents(savedUpcoming.filter((event) => event.day === day), liveByDay.get(day) ?? []),
+      );
+      upcomingLoaded = true;
       refreshStamp();
-      paintWeekendWhenReady();
+      paintUpcomingWhenReady();
     });
 
-    await Promise.allSettled([todayTask, tomorrowTask, weekendTask]);
+    await Promise.allSettled([todayTask, upcomingTask]);
   }
 
   void loadAlerts();
