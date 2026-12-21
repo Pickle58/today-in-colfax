@@ -16,6 +16,7 @@ const dateLine = formatLongDate(buildDate);
 >
   <header class="masthead">
     <p class="eyebrow">Today in Colfax</p>
+    <button class="theme-toggle" id="theme-toggle" type="button" hidden>Dark</button>
     <h1 class="date-line" id="date-line">{dateLine}</h1>
     <p class="greeting">Good day, Pickle.</p>
   </header>
@@ -156,6 +157,43 @@ const dateLine = formatLongDate(buildDate);
 
   paintDate(now);
   paintSun(now);
+
+  /* ---------- theme ---------- */
+
+  // The saved choice from the switch, or the system theme when none is saved.
+  function effectiveTheme(): 'light' | 'dark' {
+    const chosen = document.documentElement.dataset.theme;
+    if (chosen === 'light' || chosen === 'dark') return chosen;
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+
+  function paintTheme(): void {
+    const theme = effectiveTheme();
+    // Both theme-color tags get the theme in use, so one of them always matches.
+    document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+      meta.setAttribute('content', theme === 'dark' ? '#1b1917' : '#faf6ee');
+    });
+    const toggle = el<HTMLButtonElement>('theme-toggle');
+    if (!toggle) return;
+    const next = theme === 'dark' ? 'light' : 'dark';
+    toggle.hidden = false;
+    toggle.textContent = next === 'dark' ? 'Dark' : 'Light';
+    toggle.setAttribute('aria-label', `Switch to ${next} theme`);
+  }
+
+  el<HTMLButtonElement>('theme-toggle')?.addEventListener('click', () => {
+    const next = effectiveTheme() === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    try {
+      window.localStorage.setItem('theme', next);
+    } catch {
+      // Storage off: the choice still applies until the tab is closed.
+    }
+    paintTheme();
+  });
+
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paintTheme);
+  paintTheme();
 
   // A tab can stay open for days. Reload when the Colfax day changes, using a
   // timer at midnight and a check when the tab becomes visible again.

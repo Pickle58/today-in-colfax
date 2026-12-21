@@ -16,7 +16,8 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
     --bg: #1b1917;
     --surface: #232120;
     --ink: #f0e9de;
@@ -27,6 +28,23 @@
     --rain: #8fbdd6;
     --shadow: none;
   }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #1b1917;
+  --surface: #232120;
+  --ink: #f0e9de;
+  --ink-soft: #a99e90;
+  --line: #38332d;
+  --accent: #e6a583;
+  --accent-soft: #3a2a21;
+  --rain: #8fbdd6;
+  --shadow: none;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
 }
 
 * {
@@ -86,7 +104,29 @@ a:hover {
 /* ---------- masthead ---------- */
 
 .masthead {
+  position: relative;
   padding: 0.2rem 0.25rem 1.4rem;
+}
+
+.theme-toggle {
+  position: absolute;
+  top: 0.05rem;
+  right: 0;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.theme-toggle:hover {
+  color: var(--ink);
+  border-color: var(--ink-soft);
 }
 
 .eyebrow {
