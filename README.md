@@ -128,13 +128,20 @@ and click "Run workflow". Only one run happens at a time.
 
 ## How the events work
 
-- At build time: Nevada County, Nevada County Library, Grass Valley Downtown,
-  Go Nevada County, KNCO community calendar, City of Grass Valley, City of
-  Nevada City events, Nevada Theatre, and Miners Foundry plus the Center for
-  the Arts. Miners Foundry and the Center do not allow a build server to read
-  their own pages, so their events are taken from the public county events
-  index at techporch.org and filtered to those venues. The build saves events
-  for today, tomorrow, and the weekend days after tomorrow.
+- At build time: Nevada County, Nevada County Library (all branches), Grass
+  Valley Downtown, Go Nevada County, KNCO community calendar, City of Grass
+  Valley, City of Nevada City events, Nevada City Chamber, Nevada County Arts
+  Council, Colfax Area Chamber (including Colfax library storytimes and City
+  Council), Nevada Theatre, and First Baptist Church. Miners Foundry, the
+  Center for the Arts, and the Curious Forge do not allow a build server to
+  read their own pages, so their events are taken from the public county
+  events index at techporch.org and filtered to those venues. The build saves
+  events for today, tomorrow, and the weekend days after tomorrow.
+- Reviewed but not added: Historic Colfax and Crossroads Church block the
+  build server with Cloudflare; Sierra College's feed had no local campus
+  events in the next two months; the separate county library branch feeds
+  repeat the all-branch feed; school district feeds list mostly closures and
+  internal school notices. The City of Colfax calendar is read live instead.
 - On every visit: the City of Colfax calendar for today, tomorrow and the
   weekend days after tomorrow, read in the browser.
 - The page shows the first three events for today. The rest sit behind a

@@ -8,11 +8,17 @@
  *  - Grass Valley Downtown Association (iCalendar, hosted by Trumba)
  *  - Go Nevada County and KNCO community calendars (iCalendar, hosted by Trumba)
  *  - City of Grass Valley and City of Nevada City events calendars (iCalendar)
+ *  - Nevada City Chamber and Nevada County Arts Council (iCalendar, hosted by Trumba)
+ *  - Colfax Area Chamber of Commerce (RSS, Modern Events Calendar)
  *  - Nevada Theatre events (RSS)
- *  - Miners Foundry and the Center for the Arts, taken from the public
- *    county events index at techporch.org and filtered to those venues.
- *    Their own sites block a build server (Cloudflare) or send an empty
+ *  - First Baptist Church in Grass Valley (iCalendar)
+ *  - Miners Foundry, the Center for the Arts and the Curious Forge, taken from
+ *    the public county events index at techporch.org and filtered to those
+ *    venues. Their own sites block a build server (Cloudflare) or send an empty
  *    page, so the index is the only way to read them.
+ *
+ * The City of Colfax calendar is read live by the page in the browser, so it is
+ * not listed here.
  *
  * The script keeps the events for the build day, the next day, and the weekend
  * days after tomorrow in Colfax time and writes src/data/events-snapshot.json.
@@ -62,6 +68,8 @@ const SOURCES = [
     url: 'https://www.trumba.com/calendars/gvda.ics',
     calendar: 'https://downtowngrassvalley.com/community-calendar/',
     town: 'Grass Valley',
+    // Seen to fail now and then. Try once more.
+    retry: true,
   },
   // These two community calendars overlap, but each lists events the other lacks.
   // They cover the whole region, so each event needs its own local place.
@@ -95,6 +103,32 @@ const SOURCES = [
     calendar: 'https://nevadacityca.gov/calendar.aspx?CID=24',
     town: 'Nevada City',
   },
+  // The Chamber's site uses Modern Events Calendar. Its RSS feed lists the next
+  // events with the event time as the date, including the Colfax library and
+  // City Council. Its monthly calendar page is a script, so RSS is the clean feed.
+  {
+    name: 'Colfax Area Chamber',
+    kind: 'rss',
+    url: 'https://colfaxchamber.com/events/feed/',
+    calendar: 'https://colfaxchamber.com/calendar/',
+    town: 'Colfax',
+  },
+  {
+    name: 'Nevada City Chamber',
+    kind: 'ics',
+    url: 'https://www.trumba.com/calendars/nevada-city-chamber.ics',
+    calendar: 'https://nevadacitychamber.com/nevada-city-events/calendar-of-events/',
+    town: '',
+    regional: true,
+  },
+  {
+    name: 'Nevada County Arts Council',
+    kind: 'ics',
+    url: 'https://www.trumba.com/calendars/nevada-county-arts-council.ics',
+    calendar: 'https://nevadacountyarts.org/calendar',
+    town: '',
+    regional: true,
+  },
   {
     name: 'Nevada Theatre',
     kind: 'rss',
@@ -103,7 +137,14 @@ const SOURCES = [
     town: 'Nevada City',
   },
   {
-    name: 'Miners Foundry and Center for the Arts',
+    name: 'First Baptist Church',
+    kind: 'ics',
+    url: 'https://www.firstbaptistgv.com/events.ics',
+    calendar: 'https://www.firstbaptistgv.com/events',
+    town: 'Grass Valley',
+  },
+  {
+    name: 'Local arts venues',
     kind: 'index',
     url: 'https://techporch.org/api/events?from=',
     calendar: 'https://techporch.org/events',
@@ -111,6 +152,7 @@ const SOURCES = [
     hosts: [
       { host: 'minersfoundry.org', town: 'Nevada City' },
       { host: 'thecentergv.org', town: 'Grass Valley' },
+      { host: 'thecuriousforge.org', town: 'Nevada City' },
     ],
   },
 ];
@@ -531,17 +573,18 @@ function parseRss(xml, source) {
     const link = tag(item, 'link');
     const description = plainText(tag(item, 'description'));
     const when = pacificParts(date);
+    const town = detectTown(`${title} ${description}`, source.town || 'Nevada City');
 
     events.push({
       title: title.replace(/\s+/g, ' '),
-      town: source.town || 'Nevada City',
+      town,
       timeLabel: clockLabel(when.minutes),
       note: cleanNote(description, title),
       routine: saysRoutine(title, description),
       url: /^https?:\/\//.test(link) ? link : null,
       dayKey: when.dayKey,
       sortMinutes: when.minutes,
-      place: source.town || 'Nevada City',
+      place: town,
     });
   }
 
@@ -597,13 +640,18 @@ async function readSource(source, days) {
   return parseIcs(await readCalendar(source), source);
 }
 
+/** Lowercase title with punctuation and extra spaces removed, for repeats. */
+function titleKey(title) {
+  return title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
 function pickEvents(found, day) {
   const seen = new Set();
   return found
     .filter((event) => event.dayKey === day)
     .filter((event) => !CLOSURE.test(event.title))
     .filter((event) => {
-      const key = `${event.title.toLowerCase()}|${event.town.toLowerCase()}`;
+      const key = `${titleKey(event.title)}|${event.town.toLowerCase()}`;
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
