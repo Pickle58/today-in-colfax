@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { combineEvents, parseTribe } from '../src/lib/events.ts';
+import {
+  EMPTY_SNAPSHOT,
+  combineEvents,
+  fetchEventsForDay,
+  parseTribe,
+  snapshotEvents,
+  snapshotUpcomingEvents,
+} from '../src/lib/events.ts';
 
 // Node has no DOMParser. The parser only needs the text from simple HTML.
 globalThis.DOMParser ??= class {
@@ -196,4 +203,140 @@ test('combineEvents breaks a time tie with the nearer town', () => {
     merged.map((item) => item.town),
     ['Colfax', 'Grass Valley', 'Nevada City'],
   );
+});
+
+function savedEvent(overrides = {}) {
+  return {
+    day: '2026-12-21',
+    title: 'Saved event',
+    town: 'Colfax',
+    timeLabel: '7:00 pm',
+    note: '',
+    url: null,
+    sourceName: 'City of Colfax',
+    sourceUrl: 'https://colfax-ca.gov/events/',
+    sortMinutes: 19 * 60,
+    ...overrides,
+  };
+}
+
+test('snapshotEvents loads saved events only for today and drops closures', () => {
+  const snapshot = {
+    generatedAt: '2026-12-21T11:00:00Z',
+    day: '2026-12-21',
+    sources: ['City of Colfax'],
+    events: [
+      savedEvent({ title: 'Colfax City Council Meeting', note: 'Open meeting at City Hall.' }),
+      savedEvent({ title: 'Library Closed', timeLabel: 'All day', sortMinutes: 24 * 60 }),
+      savedEvent({
+        title: 'Story Time',
+        town: '',
+        timeLabel: '10:00 am',
+        sortMinutes: undefined,
+        routine: undefined,
+        url: null,
+        sourceName: '',
+        sourceUrl: null,
+      }),
+    ],
+    upcomingEvents: [],
+  };
+
+  const events = snapshotEvents(snapshot, '2026-12-21');
+  assert.equal(events.length, 2);
+  assert.equal(events[0].title, 'Colfax City Council Meeting');
+  assert.equal(events[0].day, '2026-12-21');
+  assert.equal(events[0].townRank, 0);
+  assert.equal(events[0].routine, false);
+
+  const old = events[1];
+  assert.equal(old.title, 'Story Time');
+  assert.equal(old.town, 'Nevada County');
+  assert.equal(old.sortMinutes, 24 * 60);
+  assert.equal(old.routine, true);
+  assert.equal(old.url, null);
+  assert.equal(old.sourceName, '');
+
+  assert.deepEqual(snapshotEvents(snapshot, '2026-12-22'), []);
+  assert.deepEqual(snapshotEvents(EMPTY_SNAPSHOT, '2026-12-21'), []);
+});
+
+test('snapshotUpcomingEvents keeps only the next five days of a fresh snapshot', () => {
+  const snapshot = {
+    generatedAt: '2026-12-21T11:00:00Z',
+    day: '2026-12-21',
+    sources: ['City of Colfax'],
+    events: [],
+    upcomingEvents: [
+      savedEvent({ day: '2026-12-21', title: 'Today Repeat' }),
+      savedEvent({ day: '2026-12-22', title: 'Tomorrow Fair', town: 'Grass Valley' }),
+      savedEvent({ day: '2026-12-23', title: 'Senior Center Closed' }),
+      savedEvent({ day: '2026-12-26', title: 'Fifth Day Show', town: 'Nevada City' }),
+      savedEvent({ day: '2026-12-27', title: 'Too Far' }),
+    ],
+  };
+
+  const upcoming = snapshotUpcomingEvents(snapshot, '2026-12-21');
+  assert.deepEqual(
+    upcoming.map((item) => [item.day, item.title, item.town]),
+    [
+      ['2026-12-22', 'Tomorrow Fair', 'Grass Valley'],
+      ['2026-12-26', 'Fifth Day Show', 'Nevada City'],
+    ],
+  );
+  assert.deepEqual(snapshotUpcomingEvents(snapshot, '2026-12-22'), []);
+  assert.deepEqual(snapshotUpcomingEvents(EMPTY_SNAPSHOT, '2026-12-21'), []);
+});
+
+test('fetchEventsForDay reports a failed live source and never throws', async () => {
+  const realFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => {
+      throw new Error('offline');
+    };
+    const offline = await fetchEventsForDay('2026-12-21');
+    assert.deepEqual(offline.events, []);
+    assert.deepEqual(offline.failedSources, ['City of Colfax']);
+
+    globalThis.fetch = async () => ({ ok: false, status: 500, text: async () => '' });
+    const httpError = await fetchEventsForDay('2026-12-21');
+    assert.deepEqual(httpError.events, []);
+    assert.deepEqual(httpError.failedSources, ['City of Colfax']);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('fetchEventsForDay asks for the Colfax day and adds it to live events', async () => {
+  const realFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async (url) => {
+      assert.match(String(url), /start_date=2026-12-21&end_date=2026-12-21/);
+      return {
+        ok: true,
+        text: async () =>
+          JSON.stringify({
+            events: [
+              {
+                title: 'Colfax City Council Meeting',
+                description: '',
+                url: 'https://colfax-ca.gov/event/council',
+                start_date: '2026-12-21 18:00:00',
+                end_date: '2026-12-21 20:00:00',
+                all_day: false,
+                venue: { venue: 'Colfax City Hall', city: 'Colfax', address: '' },
+              },
+            ],
+          }),
+      };
+    };
+    const result = await fetchEventsForDay('2026-12-21');
+    assert.deepEqual(result.failedSources, []);
+    assert.equal(result.events.length, 1);
+    assert.equal(result.events[0].title, 'Colfax City Council Meeting');
+    assert.equal(result.events[0].day, '2026-12-21');
+    assert.equal(result.events[0].timeLabel, '6:00 pm – 8:00 pm');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });
