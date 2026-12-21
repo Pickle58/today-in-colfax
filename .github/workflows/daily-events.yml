@@ -8,8 +8,9 @@ name: Daily events
 # 11:00 UTC (about 3 am in Colfax) and 15:00 UTC (about 7 am in Colfax). The
 # second one is a back up try. The concurrency group runs them one at a time.
 #
-# If a step fails, the last step opens one GitHub issue (or adds a comment to
-# the open one) so the failure is easy to see.
+# If the refresh job fails, times out, or is cancelled, a separate alert job
+# opens one GitHub issue (or comments on the open one with the exact title) so
+# the failure is easy to see.
 #
 # You can also run it by hand: Actions -> Daily events -> Run workflow.
 
@@ -78,16 +79,25 @@ jobs:
         # The build has its own fetch step. This flag stops a second fetch.
         run: npm run build --ignore-scripts
 
-      - name: Open an issue when the run fails
-        if: failure()
+  # A separate job, so it still runs when the refresh job times out, is
+  # cancelled, or fails before checkout. It needs no checkout: gh uses --repo.
+  alert:
+    needs: refresh
+    if: always() && needs.refresh.result != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Open or update the failure issue
         env:
           GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.refresh.result }}
         run: |
           title="Daily events failed"
-          body="The Daily events workflow failed on $(date -u +%Y-%m-%d) at ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}. The live site may be showing an older build. Check the run log, fix the cause, then run the workflow again."
-          existing=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')
+          body="The Daily events refresh did not succeed on $(date -u +%Y-%m-%d) (result: $RESULT) at ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}. The live site may be showing an older build. Check the run log, fix the cause, then run the workflow again."
+          existing=$(gh issue list --repo "${{ github.repository }}" --state open --limit 100 --json number,title --jq '.[] | select(.title == "Daily events failed") | .number' | head -n 1)
           if [ -n "$existing" ]; then
-            gh issue comment "$existing" --body "$body"
+            gh issue comment "$existing" --repo "${{ github.repository }}" --body "$body"
           else
-            gh issue create --title "$title" --body "$body"
+            gh issue create --repo "${{ github.repository }}" --title "$title" --body "$body"
           fi

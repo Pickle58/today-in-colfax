@@ -114,9 +114,10 @@ today in Colfax time, and builds the site as a health check. It commits
 nothing and pushes nothing. When it succeeds, the Deploy workflow runs and asks
 Vercel to publish a fresh build, which fetches its own events.
 
-If the daily workflow fails, its last step opens a GitHub issue titled "Daily
-events failed" with a link to the failed run, or adds a comment to the open
-issue. No new secret or account is needed. Fix the cause, then run the workflow
+If the daily refresh fails, times out, or is cancelled, a separate alert job
+in the same workflow opens a GitHub issue titled exactly "Daily events failed"
+with a link to the run, or adds a comment to the already open issue. No new
+secret or account is needed. Fix the cause, then run the workflow
 again and close the issue when the site is fresh.
 
 To run it by hand: open the repo on GitHub, go to Actions, open "Daily events",
