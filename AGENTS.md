@@ -29,7 +29,7 @@ npm run check:places
 npm test
 ```
 
-Type check: `npx astro check`. `npm test` runs the Node built-in test runner for the snapshot helpers, upcoming day rules, and deploy hook parsing. `npm run check:places` checks the shared place and upcoming day rules. Specs live in `docs/specs/` (`NNNN-title.md`), starting with `0001-live-site-and-deploy.md`.
+Type check: `npx astro check`. `npm test` runs the Node built-in test runner for the snapshot helpers, upcoming day rules, deploy hook parsing, and live Colfax event parsing and merging. `npm run check:places` checks the shared place and upcoming day rules. Specs live in `docs/specs/` (`NNNN-title.md`), starting with `0001-live-site-and-deploy.md`.
 
 ## Rules
 

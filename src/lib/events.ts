@@ -15,7 +15,7 @@ export type LocalEvent = {
   title: string;
   /** Town name, or "Nevada County" when the source does not say. */
   town: string;
-  /** "7:00 pm", "3:30 â€“ 6:30 pm" or "All day". */
+  /** "7:00 pm", "3:30 – 6:30 pm" or "All day". */
   timeLabel: string;
   /** One short line about the event. */
   note: string;
@@ -181,7 +181,7 @@ function shorten(text: string, limit = 140): string {
   if (clean.length <= limit) return clean;
   const cut = clean.slice(0, limit);
   const lastSpace = cut.lastIndexOf(' ');
-  return `${cut.slice(0, lastSpace > 60 ? lastSpace : limit).trim()}â€¦`;
+  return `${cut.slice(0, lastSpace > 60 ? lastSpace : limit).trim()}…`;
 }
 
 /**
@@ -192,7 +192,7 @@ function cleanNote(text: string, title: string): string {
   const withoutLinks = text.replace(/https?:\/\/\S+/g, ' ').replace(/\s+/g, ' ').trim();
   let body = withoutLinks;
   if (body.toLowerCase().startsWith(title.toLowerCase())) {
-    body = body.slice(title.length).replace(/^[\s:â€“â€”.-]+/, '');
+    body = body.slice(title.length).replace(/^[\s:–—.-]+/, '');
   }
   if (body.length < 20) return '';
   return shorten(body);
@@ -211,7 +211,7 @@ function clockLabel(minutes: number): string {
 function timeRange(startMinutes: number, endMinutes: number | null, allDay: boolean): string {
   if (allDay) return 'All day';
   if (endMinutes !== null && endMinutes > startMinutes && endMinutes - startMinutes <= 12 * 60) {
-    return `${clockLabel(startMinutes)} â€“ ${clockLabel(endMinutes)}`;
+    return `${clockLabel(startMinutes)} – ${clockLabel(endMinutes)}`;
   }
   return clockLabel(startMinutes);
 }
@@ -355,7 +355,7 @@ type TribeEvent = {
   venue?: { venue?: string; city?: string; address?: string };
 };
 
-function parseTribe(data: unknown, source: Source, day: string): RawEvent[] {
+export function parseTribe(data: unknown, source: Source, day: string): RawEvent[] {
   const payload = data as { events?: TribeEvent[] } | null;
   if (!payload?.events) return [];
   const out: RawEvent[] = [];
