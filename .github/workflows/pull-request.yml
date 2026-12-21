@@ -32,6 +32,9 @@ jobs:
       - name: Install
         run: npm ci
 
+      - name: Run tests
+        run: npm test
+
       - name: Build the site
         # The prebuild runs the place rule check, then the event fetch.
         run: npm run build

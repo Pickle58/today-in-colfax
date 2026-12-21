@@ -8,6 +8,7 @@
     "check:places": "node scripts/check-place-rules.mjs",
     "events:build": "node scripts/fetch-events.mjs",
     "morning": "node scripts/morning.mjs",
+    "test": "node --test",
     "prebuild": "npm run check:places && node scripts/fetch-events.mjs",
     "build": "astro build",
     "preview": "astro preview"
