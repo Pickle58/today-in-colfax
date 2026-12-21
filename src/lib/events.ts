@@ -321,6 +321,11 @@ export function snapshotWeekendEvents(snapshot: EventsSnapshot, today: string): 
   return savedEvents(snapshot.weekendEvents.filter((event) => days.includes(event.day ?? '')));
 }
 
+/** Lowercase title with punctuation and extra spaces removed, for repeats. */
+function titleKey(title: string): string {
+  return title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
 /** Join event lists, drop repeats, and put the day in time order. */
 export function combineEvents(...groups: LocalEvent[][]): LocalEvent[] {
   const seen = new Set<string>();
@@ -328,7 +333,7 @@ export function combineEvents(...groups: LocalEvent[][]): LocalEvent[] {
 
   for (const group of groups) {
     for (const event of group) {
-      const key = `${event.title.toLowerCase()}|${event.town.toLowerCase()}`;
+      const key = `${titleKey(event.title)}|${event.town.toLowerCase()}`;
       if (seen.has(key)) continue;
       seen.add(key);
       all.push(event);
