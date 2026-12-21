@@ -142,6 +142,41 @@ export function dayKey(date: Date, timeZone: string = COLFAX.timeZone): string {
   return `${get('year')}-${get('month')}-${get('day')}`;
 }
 
+/** Offset of a time zone from UTC in milliseconds at the given instant. */
+function zoneOffset(ms: number, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(ms));
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+  const asUtc = Date.UTC(
+    get('year'),
+    get('month') - 1,
+    get('day'),
+    get('hour'),
+    get('minute'),
+    get('second'),
+  );
+  return asUtc - Math.floor(ms / 1000) * 1000;
+}
+
+/** Milliseconds from `date` until the next midnight in the given time zone. */
+export function msUntilNextDay(date: Date = new Date(), timeZone: string = COLFAX.timeZone): number {
+  const now = date.getTime();
+  const [year, month, day] = dayKey(date, timeZone).split('-').map(Number);
+  const nextMidnightUtc = Date.UTC(year, month - 1, day + 1);
+  // Use the offset at the target to get midnight right on daylight saving changes.
+  let target = nextMidnightUtc - zoneOffset(now, timeZone);
+  target = nextMidnightUtc - zoneOffset(target, timeZone);
+  return Math.max(0, target - now);
+}
+
 export function formatDaylight(minutes: number | null): string {
   if (minutes === null) return '—';
   const hours = Math.floor(minutes / 60);

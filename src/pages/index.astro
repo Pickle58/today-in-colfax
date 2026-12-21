@@ -88,7 +88,14 @@ const dateLine = formatLongDate(buildDate);
 </Layout>
 
 <script>
-  import { dayKey, formatDaylight, formatLongDate, formatTime, getSunTimes } from '../lib/sun';
+  import {
+    dayKey,
+    formatDaylight,
+    formatLongDate,
+    formatTime,
+    getSunTimes,
+    msUntilNextDay,
+  } from '../lib/sun';
   import {
     COLFAX_WEATHER,
     conditions,
@@ -150,6 +157,26 @@ const dateLine = formatLongDate(buildDate);
 
   paintDate(now);
   paintSun(now);
+
+  // A tab can stay open for days. Reload when the Colfax day changes, using a
+  // timer at midnight and a check when the tab becomes visible again.
+  function reloadOnNewDay(): boolean {
+    if (dayKey(new Date()) === today) return false;
+    window.location.reload();
+    return true;
+  }
+
+  function armMidnightTimer(): void {
+    // Add 1 s so the timer cannot fire just before midnight.
+    window.setTimeout(() => {
+      if (!reloadOnNewDay()) armMidnightTimer();
+    }, msUntilNextDay() + 1000);
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') reloadOnNewDay();
+  });
+  armMidnightTimer();
 
   /* ---------- weather ---------- */
 
