@@ -35,9 +35,11 @@ gusts. If the air quality feed cannot be read, the small line stays hidden and
 the rest of the page works as usual. Sunrise and sunset are computed from
 Colfax's latitude and longitude, so that works with no network.
 
-The weather alert banner shows when the National Weather Service has an active
-alert for Colfax. With no alert, or when the feed cannot be read, the banner
-stays hidden and the rest of the page works as usual.
+The alert banner shows when the National Weather Service has an active alert
+for Colfax. It also gets a short calm note when the Open-Meteo air quality
+reading is poor (US AQI 101 or higher, or PM2.5 35.5 µg/m³ or higher), with no
+alert needed. With no alert and clean air, or when both feeds cannot be read,
+the banner stays hidden and the rest of the page works as usual.
 
 ## Build
 

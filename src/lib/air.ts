@@ -101,3 +101,20 @@ export async function fetchAirQuality(place: Place = COLFAX_WEATHER): Promise<Ai
     pollen,
   };
 }
+
+/**
+ * A short, calm note for the alert banner when smoke or poor air is likely.
+ * Empty when the air is fine. Uses the US AQI and the fine particle (PM2.5)
+ * reading, with the same breakpoint as AQI 101.
+ */
+export function airAdvisory(air: AirQuality): string {
+  const aqi = air.aqi ?? 0;
+  const pm25 = air.pm25 ?? 0;
+  if (aqi >= 151 || pm25 >= 55.5) {
+    return 'Air quality is unhealthy right now. Smoke or pollution may bother you. Limit time outside.';
+  }
+  if (aqi >= 101 || pm25 >= 35.5) {
+    return 'Air quality is unhealthy for sensitive groups right now. Smoke or pollution may bother you. Take it easy outside.';
+  }
+  return '';
+}

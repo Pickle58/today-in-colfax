@@ -106,7 +106,7 @@ const dateLine = formatLongDate(buildDate);
     type WeatherSnapshot,
   } from '../lib/weather';
   import { fetchAlerts, formatAlertEnd, type WeatherAlert } from '../lib/alerts';
-  import { fetchAirQuality } from '../lib/air';
+  import { airAdvisory, fetchAirQuality } from '../lib/air';
   import {
     EMPTY_SNAPSHOT,
     EVENT_LINKS,
@@ -310,22 +310,26 @@ const dateLine = formatLongDate(buildDate);
   }
 
   const ALERT_FORECAST_URL = `https://forecast.weather.gov/MapClick.php?lat=${COLFAX_WEATHER.latitude}&lon=${COLFAX_WEATHER.longitude}`;
+  const AIRNOW_URL = 'https://www.airnow.gov/';
+  let currentAlerts: WeatherAlert[] = [];
+  let currentAirNote = '';
 
-  function paintAlerts(alerts: WeatherAlert[]): void {
+  function paintBanner(): void {
     const box = el('weather-alert');
     if (!box) return;
     box.textContent = '';
-    if (alerts.length === 0) {
+    if (currentAlerts.length === 0 && !currentAirNote) {
       box.hidden = true;
       return;
     }
 
+    const hasAlerts = currentAlerts.length > 0;
     const title = document.createElement('h2');
     title.className = 'section-title';
-    title.textContent = 'Weather alert';
+    title.textContent = hasAlerts ? 'Weather alert' : 'Air quality';
     box.append(title);
 
-    for (const alert of alerts) {
+    for (const alert of currentAlerts) {
       const item = document.createElement('div');
       item.className = 'alert-item';
 
@@ -350,11 +354,27 @@ const dateLine = formatLongDate(buildDate);
       box.append(item);
     }
 
+    if (currentAirNote) {
+      const item = document.createElement('div');
+      item.className = 'alert-item';
+
+      const name = document.createElement('p');
+      name.className = 'alert-name';
+      name.textContent = 'Smoke and air quality';
+
+      const line = document.createElement('p');
+      line.className = 'alert-line';
+      line.textContent = currentAirNote;
+
+      item.append(name, line);
+      box.append(item);
+    }
+
     const more = document.createElement('p');
     more.className = 'alert-more';
     const link = document.createElement('a');
-    link.href = ALERT_FORECAST_URL;
-    link.textContent = 'Details on Weather.gov';
+    link.href = hasAlerts ? ALERT_FORECAST_URL : AIRNOW_URL;
+    link.textContent = hasAlerts ? 'Details on Weather.gov' : 'Check AirNow.gov';
     link.rel = 'noopener noreferrer';
     link.target = '_blank';
     more.append(link);
@@ -365,32 +385,33 @@ const dateLine = formatLongDate(buildDate);
 
   async function loadAlerts(): Promise<void> {
     try {
-      paintAlerts(await fetchAlerts());
+      currentAlerts = await fetchAlerts();
     } catch {
-      // A quiet failure: no banner, and the rest of the page works.
-      paintAlerts([]);
+      // A quiet failure: no banner unless the air note needs one.
+      currentAlerts = [];
     }
+    paintBanner();
   }
 
   async function loadAir(): Promise<void> {
     const node = el('air-quality');
-    if (!node) return;
     try {
       const air = await fetchAirQuality();
+      currentAirNote = airAdvisory(air);
       const bits: string[] = [];
       if (air.aqi !== null) bits.push(`Air quality: AQI ${air.aqi} (${air.category})`);
       if (air.pm25 !== null) bits.push(`PM2.5 ${air.pm25} µg/m³`);
       if (air.pollen) bits.push(`Pollen: ${air.pollen}`);
-      if (!bits.length) {
-        node.hidden = true;
-        return;
+      if (node) {
+        node.textContent = bits.join(' · ');
+        node.hidden = bits.length === 0;
       }
-      node.textContent = bits.join(' · ');
-      node.hidden = false;
     } catch {
       // Quiet failure: hide the line and keep the rest of the page working.
-      node.hidden = true;
+      currentAirNote = '';
+      if (node) node.hidden = true;
     }
+    paintBanner();
   }
 
   async function loadWeather(): Promise<void> {
