@@ -77,6 +77,21 @@ One time setup (already done for this repo):
 4. In the GitHub repo, open Settings, then Secrets and variables, then Actions.
    Add a repository secret named `VERCEL_DEPLOY_HOOK_URL` with the hook URL.
 
+The local morning refresh also deploys. `npm run morning` refreshes the events,
+builds into `dist/`, then calls the same Vercel deploy hook when the build
+succeeds, so the live site updates without waiting for the GitHub schedule. Put
+the hook URL in a file named `.env.deploy` in the project root, on one line:
+
+```
+VERCEL_DEPLOY_HOOK_URL=https://api.vercel.com/v1/integrations/deploy/...
+```
+
+The `VERCEL_DEPLOY_HOOK_URL` environment variable also works and wins over the
+file. `.env.deploy` is ignored by git, and the URL is never printed or logged.
+If the URL is missing, the local build still works and the log says the live
+site was not updated. If the call fails, the log says so and the last good site
+stays live.
+
 If the hook URL is empty or the call fails, the Deploy workflow fails and the
 last good site stays live. A failed Vercel build also leaves the last good site
 live. To fix a bad but ready deployment, revert the bad commit on `main` (this

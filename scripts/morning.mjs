@@ -1,7 +1,13 @@
 #!/usr/bin/env node
 /**
- * Refresh today's events, then build the site. Nothing is committed and
- * nothing is pushed.
+ * Refresh today's events, build the site, then ask Vercel to publish a fresh
+ * build by calling its deploy hook. Nothing is committed and nothing is pushed.
+ *
+ * The hook URL comes from the VERCEL_DEPLOY_HOOK_URL environment variable, or
+ * from a line like `VERCEL_DEPLOY_HOOK_URL=https://...` in .env.deploy at the
+ * project root. That file is ignored by git. The URL is never printed or
+ * logged. If no hook URL is set, the build and local site still work, and the
+ * log says the live site was not updated.
  *
  * Run it in a terminal:  npm run morning
  * A Windows task starts this file with node, so the task needs no npm on PATH.
@@ -15,8 +21,10 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const LOG_FILE = join(ROOT, 'logs', 'morning.log');
+const HOOK_FILE = join(ROOT, '.env.deploy');
 const ASTRO = join(ROOT, 'node_modules', 'astro', 'bin', 'astro.mjs');
 const KEEP_LINES = 400;
+const DEPLOY_TIMEOUT_MS = 15_000;
 
 const pad = (value) => String(value).padStart(2, '0');
 
@@ -55,6 +63,45 @@ function buildSummary(text) {
   // "17:03:04 [build] 1 page(s) built in 353ms" becomes "1 page(s) built in 353ms".
   const short = line.replace(/^[0-9:.]+\s+/, '').replace(/^\[[a-z]+\]\s*/i, '');
   return `Build ok: ${short}`;
+}
+
+/**
+ * Ask Vercel to build and publish the latest main.
+ * The hook URL comes from VERCEL_DEPLOY_HOOK_URL, or from .env.deploy when the
+ * variable is not set. Only an https URL on vercel.com is used, so a bad file
+ * cannot send the request to some other host. The URL is never printed.
+ * Returns 'started', 'missing' (no URL set) or 'failed' (bad URL or call failed).
+ */
+async function deploy() {
+  let value = (process.env.VERCEL_DEPLOY_HOOK_URL ?? '').trim();
+  if (!value && existsSync(HOOK_FILE)) {
+    for (const row of (await readFile(HOOK_FILE, 'utf8')).split(/\r?\n/)) {
+      const match = row.trim().match(/^VERCEL_DEPLOY_HOOK_URL\s*=\s*(.*)$/);
+      if (match) {
+        value = match[1].trim().replace(/^['"]|['"]$/g, '');
+        break;
+      }
+    }
+  }
+  if (!value) return 'missing';
+
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    return 'failed';
+  }
+  if (url.protocol !== 'https:' || !/(^|\.)vercel\.com$/i.test(url.hostname)) return 'failed';
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      signal: AbortSignal.timeout(DEPLOY_TIMEOUT_MS),
+    });
+    return response.ok ? 'started' : 'failed';
+  } catch {
+    return 'failed';
+  }
 }
 
 /** Add lines to the log, and keep the log short. */
@@ -108,7 +155,27 @@ async function main() {
     process.exitCode = 1;
     return;
   }
-  console.log(`Built. Log: ${LOG_FILE}`);
+
+  // A good build is on disk. Now ask Vercel to publish the latest main.
+  // Vercel runs its own build and event fetch, so this does not upload dist.
+  const result = await deploy();
+  if (result === 'started') {
+    await addToLog([`--- ${stamp()} deploy started ---`, 'Asked Vercel to build and publish main.']);
+    console.log(`Built. Log: ${LOG_FILE}. Live site deploy started.`);
+  } else if (result === 'missing') {
+    await addToLog([
+      `--- ${stamp()} deploy skipped ---`,
+      'No deploy hook set. Add VERCEL_DEPLOY_HOOK_URL to .env.deploy to update the live site.',
+    ]);
+    console.log(`Built. Log: ${LOG_FILE}. Live site not updated: no deploy hook set.`);
+  } else {
+    await addToLog([
+      `--- ${stamp()} deploy failed ---`,
+      'The Vercel deploy hook did not answer with success. The last good site stays live.',
+    ]);
+    console.error(`Built, but the deploy hook failed. Log: ${LOG_FILE}`);
+    process.exitCode = 1;
+  }
 }
 
 await main();
