@@ -136,6 +136,21 @@ test('parseIcs converts UTC times to Colfax time, even across a day', () => {
   assert.equal(parsed.town, 'Nevada City');
 });
 
+test('parseIcs uses the daylight offset for a summer UTC time', () => {
+  const ics = calendar(
+    vevent([
+      'SUMMARY:Summer Evening Show',
+      'DTSTART:20260715T023000Z',
+      'DTEND:20260715T043000Z',
+      'LOCATION:Nevada Theatre\\, Nevada City',
+    ]),
+  );
+  const [parsed] = parseIcs(ics, { town: 'Nevada City' });
+  assert.equal(parsed.dayKey, '2026-07-14');
+  assert.equal(parsed.timeLabel, '7:30 pm – 9:30 pm');
+  assert.equal(parsed.sortMinutes, 19 * 60 + 30);
+});
+
 test('parseIcs keeps floating times as local Colfax times', () => {
   const ics = calendar(
     vevent([
