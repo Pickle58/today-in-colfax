@@ -1,6 +1,6 @@
 # Scope: Today in Colfax
 
-A calm start page for Colfax, California: the date, sun, local weather, and what is on today, tomorrow and this weekend. Built for me, and shared with a few people.
+A calm start page for Colfax, California: the date, sun, local weather, and what is on today and in the next few days. Built for me, and shared with a few people.
 
 **Build approach:** Tracer Bullet (one real thread through every layer first: get the current page live on a free host, then add the share icon and preview on top).
 **Workflow:** Alpha (after /develop, run /check verify on the real app). The project default level of rigor. `/architect` is the recommended first stop for a feature with a real decision, but skippable when you already know the build. Any feature can carry its own tag (e.g. `· GA`) to do more or less.
@@ -27,7 +27,7 @@ Shows today's date in Colfax, with sunrise, sunset and daylight length computed 
 Current conditions, a short forecast, and nearby town lines from Open-Meteo, loaded in the browser. code in `src/lib/weather.ts`, `src/pages/index.astro`
 
 ### C. Today's events card · existing
-Today's real events, a short Tomorrow glance, and a compact "This weekend" glance from the saved build data and the live Colfax calendar. The first three show at once, and the rest sit behind a "More today" toggle. Tomorrow and This weekend each show up to three compact events, with more behind a toggle. On weekends the weekend glance stays hidden because Today and Tomorrow already cover it. Calm fallback links stay when none are found today. code in `src/lib/events.ts`, `scripts/fetch-events.mjs`, `src/pages/index.astro`
+Today's real events and a short "Next few days" list from the saved build data and the live Colfax calendar. The first three events for today show at once, and the rest sit behind a "More today" toggle. "Next few days" groups events under each of the next five days after today, with up to two compact events per day and the rest behind "More in the next few days". Calm fallback links stay when none are found today. code in `src/lib/events.ts`, `scripts/fetch-events.mjs`, `src/pages/index.astro`
 
 ### D. Morning event refresh · existing
 Daily GitHub workflow that fetches the calendars and builds the site as a health check, then the Deploy workflow asks Vercel to publish a fresh build. code in `.github/workflows/daily-events.yml`, `.github/workflows/deploy.yml`, `scripts/fetch-events.mjs`, `scripts/morning.mjs`
