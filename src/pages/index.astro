@@ -21,6 +21,8 @@ const dateLine = formatLongDate(buildDate);
   </header>
 
   <main>
+    <section class="alert-banner" id="weather-alert" aria-live="polite" hidden></section>
+
     <section class="card" aria-labelledby="sun-title">
       <h2 class="section-title" id="sun-title">Sun in Colfax</h2>
       <div class="sun-grid">
@@ -74,6 +76,7 @@ const dateLine = formatLongDate(buildDate);
   <footer class="foot">
     <p>
       Weather from <a href="https://open-meteo.com/" rel="noopener noreferrer">Open-Meteo</a>.
+      Alerts from the <a href="https://www.weather.gov/" rel="noopener noreferrer">National Weather Service</a>.
       Sunrise and sunset are computed for Colfax from its latitude and longitude.
     </p>
     <p>
@@ -87,12 +90,14 @@ const dateLine = formatLongDate(buildDate);
 <script>
   import { dayKey, formatDaylight, formatLongDate, formatTime, getSunTimes } from '../lib/sun';
   import {
+    COLFAX_WEATHER,
     conditions,
     dayName,
     fetchNearby,
     fetchWeather,
     type WeatherSnapshot,
   } from '../lib/weather';
+  import { fetchAlerts, formatAlertEnd, type WeatherAlert } from '../lib/alerts';
   import {
     EMPTY_SNAPSHOT,
     EVENT_LINKS,
@@ -268,6 +273,69 @@ const dateLine = formatLongDate(buildDate);
       box.append(line);
     }
     box.hidden = false;
+  }
+
+  const ALERT_FORECAST_URL = `https://forecast.weather.gov/MapClick.php?lat=${COLFAX_WEATHER.latitude}&lon=${COLFAX_WEATHER.longitude}`;
+
+  function paintAlerts(alerts: WeatherAlert[]): void {
+    const box = el('weather-alert');
+    if (!box) return;
+    box.textContent = '';
+    if (alerts.length === 0) {
+      box.hidden = true;
+      return;
+    }
+
+    const title = document.createElement('h2');
+    title.className = 'section-title';
+    title.textContent = 'Weather alert';
+    box.append(title);
+
+    for (const alert of alerts) {
+      const item = document.createElement('div');
+      item.className = 'alert-item';
+
+      const name = document.createElement('p');
+      name.className = 'alert-name';
+      name.textContent = alert.event;
+
+      const line = document.createElement('p');
+      line.className = 'alert-line';
+      line.textContent = alert.headline;
+
+      item.append(name, line);
+
+      const end = formatAlertEnd(alert.ends);
+      if (end) {
+        const until = document.createElement('p');
+        until.className = 'alert-until';
+        until.textContent = `Until ${end}`;
+        item.append(until);
+      }
+
+      box.append(item);
+    }
+
+    const more = document.createElement('p');
+    more.className = 'alert-more';
+    const link = document.createElement('a');
+    link.href = ALERT_FORECAST_URL;
+    link.textContent = 'Details on Weather.gov';
+    link.rel = 'noopener noreferrer';
+    link.target = '_blank';
+    more.append(link);
+    box.append(more);
+
+    box.hidden = false;
+  }
+
+  async function loadAlerts(): Promise<void> {
+    try {
+      paintAlerts(await fetchAlerts());
+    } catch {
+      // A quiet failure: no banner, and the rest of the page works.
+      paintAlerts([]);
+    }
   }
 
   async function loadWeather(): Promise<void> {
@@ -583,6 +651,7 @@ const dateLine = formatLongDate(buildDate);
     await Promise.allSettled([todayTask, tomorrowTask, weekendTask]);
   }
 
+  void loadAlerts();
   void loadWeather();
   void loadEvents();
 </script>

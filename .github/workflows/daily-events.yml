@@ -4,16 +4,27 @@ name: Daily events
 # as a health check. It commits nothing. After it succeeds, the Deploy workflow
 # runs and asks Vercel to publish a fresh build from main.
 #
+# GitHub can start scheduled runs hours late, so there are two schedules:
+# 11:00 UTC (about 3 am in Colfax) and 15:00 UTC (about 7 am in Colfax). The
+# second one is a back up try. The concurrency group runs them one at a time.
+#
+# If the refresh job fails, times out, or is cancelled, a separate alert job
+# opens one GitHub issue (or comments on the open one with the exact title) so
+# the failure is easy to see.
+#
 # You can also run it by hand: Actions -> Daily events -> Run workflow.
 
 on:
   schedule:
-    # 14:00 UTC. About 6 in the morning in winter, 7 in summer (Pacific time).
-    - cron: '0 14 * * *'
+    # 11:00 UTC. About 3 in the morning in winter, 4 in summer (Pacific time).
+    - cron: '0 11 * * *'
+    # 15:00 UTC. About 7 in the morning in winter, 8 in summer. Second try.
+    - cron: '0 15 * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
+  issues: write
 
 # Only one morning run at a time.
 concurrency:
@@ -44,6 +55,49 @@ jobs:
       - name: Fetch today's events
         run: npm run events:build
 
+      - name: Check the saved events are for today
+        run: |
+          node --input-type=module <<'EOF'
+          import { readFile } from 'node:fs/promises';
+
+          const today = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'America/Los_Angeles',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+          }).format(new Date());
+
+          const snapshot = JSON.parse(await readFile('src/data/events-snapshot.json', 'utf8'));
+          if (snapshot.day !== today) {
+            console.error(`Saved events are for ${snapshot.day}, not today (${today}).`);
+            process.exit(1);
+          }
+          console.log(`Saved events are for today: ${today} (${snapshot.events.length} event(s)).`);
+          EOF
+
       - name: Build the site
         # The build has its own fetch step. This flag stops a second fetch.
         run: npm run build --ignore-scripts
+
+  # A separate job, so it still runs when the refresh job times out, is
+  # cancelled, or fails before checkout. It needs no checkout: gh uses --repo.
+  alert:
+    needs: refresh
+    if: always() && needs.refresh.result != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Open or update the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.refresh.result }}
+        run: |
+          title="Daily events failed"
+          body="The Daily events refresh did not succeed on $(date -u +%Y-%m-%d) (result: $RESULT) at ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}. The live site may be showing an older build. Check the run log, fix the cause, then run the workflow again."
+          existing=$(gh issue list --repo "${{ github.repository }}" --state open --limit 100 --json number,title --jq '.[] | select(.title == "Daily events failed") | .number' | head -n 1)
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --repo "${{ github.repository }}" --body "$body"
+          else
+            gh issue create --repo "${{ github.repository }}" --title "$title" --body "$body"
+          fi
