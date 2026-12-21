@@ -413,7 +413,7 @@ function parseIcsDate(rawValue, params) {
   };
 }
 
-function parseIcs(text, source) {
+export function parseIcs(text, source) {
   const sourceTown = source.town;
   const events = [];
   let fields = null;
@@ -549,7 +549,7 @@ function parseIndex(payload, source, days) {
 
 /* ---------- RSS events (Nevada Theatre) ---------- */
 
-function parseRss(xml, source) {
+export function parseRss(xml, source) {
   const events = [];
   const items = xml.match(/<item\b[\s\S]*?<\/item>/gi) ?? [];
 
