@@ -30,6 +30,8 @@ export type LocalEvent = {
   townRank: number;
   /** True for weekly repeats and long runs, which sort after one-time events. */
   routine: boolean;
+  /** Other days the same listing runs, set by groupUpcomingDays. */
+  alsoDays?: string[];
 };
 
 export type EventFetchResult = {
@@ -322,6 +324,50 @@ export function combineEvents(...groups: LocalEvent[][]): LocalEvent[] {
       a.townRank - b.townRank,
   );
   return all;
+}
+
+/** Key for the same listing on other days: title, town and time. */
+function repeatKey(event: LocalEvent): string {
+  return `${titleKey(event.title)}|${event.town.toLowerCase()}|${event.timeLabel}`;
+}
+
+/**
+ * Group upcoming events by day for the next few days list, in the given day
+ * order. An event that runs on several days with the same title, town and time
+ * shows once, on its first day, and lists its other days in `alsoDays`, so one
+ * daily listing does not take a place every day.
+ */
+export function groupUpcomingDays(
+  events: LocalEvent[],
+  days: string[],
+): { day: string; events: LocalEvent[] }[] {
+  const byDay = new Map<string, { event: LocalEvent; key: string }[]>();
+  const daysByKey = new Map<string, string[]>();
+
+  for (const event of events) {
+    if (!event.day || !days.includes(event.day)) continue;
+    const key = repeatKey(event);
+    const entries = byDay.get(event.day) ?? [];
+    entries.push({ event, key });
+    byDay.set(event.day, entries);
+    const runDays = daysByKey.get(key) ?? [];
+    if (!runDays.includes(event.day)) runDays.push(event.day);
+    daysByKey.set(key, runDays);
+  }
+
+  const groups: { day: string; events: LocalEvent[] }[] = [];
+  for (const day of days) {
+    const entries = byDay.get(day);
+    if (!entries) continue;
+    const dayEvents: LocalEvent[] = [];
+    for (const { event, key } of entries) {
+      const runDays = daysByKey.get(key) ?? [];
+      if (runDays[0] !== day) continue;
+      dayEvents.push(runDays.length > 1 ? { ...event, alsoDays: runDays.slice(1) } : event);
+    }
+    groups.push({ day, events: dayEvents });
+  }
+  return groups;
 }
 
 function buildEvent(raw: RawEvent): LocalEvent | null {

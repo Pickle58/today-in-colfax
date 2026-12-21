@@ -155,7 +155,9 @@ and click "Run workflow". Only one run happens at a time.
 - The page shows the first three events for today. The rest sit behind a
   "More today" toggle. A short "Next few days" list below groups up to two
   events under each of the next five days, with more behind "More in the next
-  few days".
+  few days". An event that runs on several days with the same title, town and
+  time shows once, on its first day, with the other days listed after the time
+  (for example "also Wed, Thu").
 - Saved events are shown only when the build is for today and fall on today or
   the next five days. An older page shows no saved events, so a stale event is
   never shown as today's.
