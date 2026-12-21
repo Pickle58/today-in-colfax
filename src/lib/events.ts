@@ -1,5 +1,5 @@
 /**
- * Local events for today, tomorrow and this weekend, in Colfax, Grass Valley
+ * Local events for today and the next few days, in Colfax, Grass Valley
  * and Nevada City.
  *
  * There is no free events API for this area, so this module reads public
@@ -42,7 +42,7 @@ export type EventLink = { label: string; url: string };
 
 /** One event as saved by the build script. */
 export type SnapshotEvent = {
-  /** YYYY-MM-DD day, saved for the weekend glance. */
+  /** YYYY-MM-DD day, saved for the next few days list. */
   day?: string;
   title: string;
   town: string;
@@ -60,24 +60,20 @@ export type SnapshotEvent = {
 export type EventsSnapshot = {
   generatedAt: string | null;
   day: string | null;
-  tomorrow?: string | null;
   sources: string[];
   failedSources?: string[];
   events: SnapshotEvent[];
-  tomorrowEvents?: SnapshotEvent[];
-  weekendEvents?: SnapshotEvent[];
+  upcomingEvents?: SnapshotEvent[];
 };
 
 /** An empty snapshot, used when the build has not written one yet. */
 export const EMPTY_SNAPSHOT: EventsSnapshot = {
   generatedAt: null,
   day: null,
-  tomorrow: null,
   sources: [],
   failedSources: [],
   events: [],
-  tomorrowEvents: [],
-  weekendEvents: [],
+  upcomingEvents: [],
 };
 
 /** Calendars James can check by hand. Always shown when no event is found. */
@@ -247,18 +243,9 @@ function addDays(day: string, days: number): string {
   return `${next.getUTCFullYear()}-${pad(next.getUTCMonth() + 1)}-${pad(next.getUTCDate())}`;
 }
 
-/** The next YYYY-MM-DD day after a Colfax day key. */
-export function nextDay(day: string): string {
-  return addDays(day, 1);
-}
-
-/** Weekend days after tomorrow: Saturday and Sunday, or just Sunday on Friday. */
-export function weekendDays(today: string): string[] {
-  const dow = new Date(`${today}T00:00:00Z`).getUTCDay();
-  if (dow === 0 || dow === 6) return [];
-  const saturday = addDays(today, 6 - dow);
-  const tomorrow = addDays(today, 1);
-  return [saturday, addDays(saturday, 1)].filter((day) => day > tomorrow);
+/** The next few Colfax days after today: tomorrow and the four days after. */
+export function upcomingDays(today: string): string[] {
+  return Array.from({ length: 5 }, (_, index) => addDays(today, index + 1));
 }
 
 function savedEvents(list: SnapshotEvent[]): LocalEvent[] {
@@ -300,25 +287,11 @@ export function snapshotEvents(snapshot: EventsSnapshot, today: string): LocalEv
   return savedEvents(snapshot.events);
 }
 
-/** Saved tomorrow events, only when the snapshot is for today and tomorrow. */
-export function snapshotTomorrowEvents(snapshot: EventsSnapshot, today: string): LocalEvent[] {
-  if (
-    !snapshot ||
-    snapshot.day !== today ||
-    snapshot.tomorrow !== nextDay(today) ||
-    !Array.isArray(snapshot.tomorrowEvents)
-  ) {
-    return [];
-  }
-  return savedEvents(snapshot.tomorrowEvents);
-}
-
-/** Saved weekend events, only when the snapshot is for today. */
-export function snapshotWeekendEvents(snapshot: EventsSnapshot, today: string): LocalEvent[] {
-  if (!snapshot || snapshot.day !== today || !Array.isArray(snapshot.weekendEvents)) return [];
-  const days = weekendDays(today);
-  if (days.length === 0) return [];
-  return savedEvents(snapshot.weekendEvents.filter((event) => days.includes(event.day ?? '')));
+/** Saved events for the next few days, only when the snapshot is for today. */
+export function snapshotUpcomingEvents(snapshot: EventsSnapshot, today: string): LocalEvent[] {
+  if (!snapshot || snapshot.day !== today || !Array.isArray(snapshot.upcomingEvents)) return [];
+  const days = upcomingDays(today);
+  return savedEvents(snapshot.upcomingEvents.filter((event) => days.includes(event.day ?? '')));
 }
 
 /** Lowercase title with punctuation and extra spaces removed, for repeats. */

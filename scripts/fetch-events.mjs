@@ -20,8 +20,8 @@
  * The City of Colfax calendar is read live by the page in the browser, so it is
  * not listed here.
  *
- * The script keeps the events for the build day, the next day, and the weekend
- * days after tomorrow in Colfax time and writes src/data/events-snapshot.json.
+ * The script keeps the events for the build day and the next five days after it
+ * in Colfax time and writes src/data/events-snapshot.json.
  * The page shows them while the build is still for "today", and falls back to
  * the live Colfax calendar and the calendar links when the page gets old.
  *
@@ -211,13 +211,9 @@ function addDays(dayKey, days) {
   return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
 }
 
-/** Weekend days after tomorrow: Saturday and Sunday, or just Sunday on Friday. */
-function weekendDays(today) {
-  const dow = new Date(`${today}T00:00:00Z`).getUTCDay();
-  if (dow === 0 || dow === 6) return [];
-  const saturday = addDays(today, 6 - dow);
-  const tomorrow = addDays(today, 1);
-  return [saturday, addDays(saturday, 1)].filter((day) => day > tomorrow);
+/** The next few Colfax days after today: tomorrow and the four days after. */
+function upcomingDays(today) {
+  return Array.from({ length: 5 }, (_, index) => addDays(today, index + 1));
 }
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
@@ -685,10 +681,9 @@ function pickEvents(found, day) {
 
 async function main() {
   const today = pacificParts(new Date()).dayKey;
-  const tomorrow = addDays(today, 1);
-  const weekend = weekendDays(today);
+  const upcoming = upcomingDays(today);
   const results = await Promise.allSettled(
-    SOURCES.map((source) => readSource(source, [today, tomorrow, ...weekend])),
+    SOURCES.map((source) => readSource(source, [today, ...upcoming])),
   );
 
   const found = [];
@@ -717,18 +712,15 @@ async function main() {
   }
 
   const events = pickEvents(found, today);
-  const tomorrowEvents = pickEvents(found, tomorrow);
-  const weekendEvents = weekend.flatMap((day) => pickEvents(found, day));
+  const upcomingEvents = upcoming.flatMap((day) => pickEvents(found, day));
 
   const snapshot = {
     generatedAt: new Date().toISOString(),
     day: today,
-    tomorrow,
     sources,
     failedSources,
     events,
-    tomorrowEvents,
-    weekendEvents,
+    upcomingEvents,
   };
 
   await mkdir(dirname(OUT), { recursive: true });
@@ -736,8 +728,7 @@ async function main() {
   console.log(
     `[events] ${today}: ${events.length} event(s)` +
       (sources.length ? ` from ${sources.join(', ')}` : ' (no calendar could be read)') +
-      `; tomorrow ${tomorrow}: ${tomorrowEvents.length} event(s)` +
-      (weekend.length ? `; weekend: ${weekendEvents.length} event(s)` : '') +
+      `; next few days: ${upcomingEvents.length} event(s)` +
       (failedSources.length ? `; could not read ${failedSources.join(', ')}` : ''),
   );
 }

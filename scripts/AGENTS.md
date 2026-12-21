@@ -2,14 +2,14 @@
 
 ## Overview
 
-These Node scripts run at build time, not in the browser. `fetch-events.mjs` reads the public calendars that a browser cannot access and saves today's and tomorrow's events to `src/data/events-snapshot.json`. `morning.mjs` runs that fetch, a full build locally, then calls the Vercel deploy hook when the build passes, and keeps a short log. The daily GitHub workflow runs the same steps in CI as a health check and commits nothing. A pull request workflow runs the place check, fetch, and build before merge. The Deploy workflow then calls the Vercel deploy hook, and Vercel builds and serves the site at https://today-in-colfax.vercel.app.
+These Node scripts run at build time, not in the browser. `fetch-events.mjs` reads the public calendars that a browser cannot access and saves today's events and the next five days to `src/data/events-snapshot.json`. `morning.mjs` runs that fetch, a full build locally, then calls the Vercel deploy hook when the build passes, and keeps a short log. The daily GitHub workflow runs the same steps in CI as a health check and commits nothing. A pull request workflow runs the place check, fetch, and build before merge. The Deploy workflow then calls the Vercel deploy hook, and Vercel builds and serves the site at https://today-in-colfax.vercel.app.
 
 ## Key files
 
 | File | Owns |
 |---|---|
 | `scripts/fetch-events.mjs` | Reads iCalendar and RSS feeds and the techporch.org events index, filters to local places, writes the snapshot |
-| `scripts/check-place-rules.mjs` | Checks that the shared place, town and weekend date rules match between `fetch-events.mjs` and `src/lib/events.ts` |
+| `scripts/check-place-rules.mjs` | Checks that the shared place, town and upcoming day rules match between `fetch-events.mjs` and `src/lib/events.ts` |
 | `scripts/morning.mjs` | Local refresh, build, and Vercel deploy hook call for a Windows task, writes `logs/morning.log` (kept to 400 lines) |
 | `.github/workflows/daily-events.yml` | Daily runs at 11:00 UTC and 15:00 UTC (about 3 and 7 am in Colfax, the second is a back up try), checks the saved events are for today, builds only, commits and deploys nothing; on failure opens or updates one GitHub issue titled `Daily events failed` |
 | `.github/workflows/pull-request.yml` | Pull request checks against `main`: place rules, fetch, and build only; commits and deploys nothing |
@@ -29,7 +29,7 @@ These Node scripts run at build time, not in the browser. `fetch-events.mjs` rea
 ## Gotchas
 
 - If no calendar can be read at all, the script exits without touching the snapshot, so the last good events stay. A real fault (broken parser, write error) exits with code 1 and also leaves the saved file alone.
-- The snapshot holds all local events found for today, tomorrow, and the weekend days after tomorrow (Saturday and Sunday, or just Sunday on Friday). The page shows the first three for today, puts the rest behind "More today", shows a short Tomorrow glance, and adds a compact "This weekend" glance under it. On weekends the weekend glance stays hidden because Today and Tomorrow already cover it.
+- The snapshot holds all local events found for today and the next five days (`upcomingDays`: tomorrow through four days later). The page shows the first three for today, puts the rest behind "More today", and shows a short "Next few days" list under it grouped by day with up to two events per day and the rest behind "More in the next few days".
 - The GitHub workflow runs `npm run check:places` as its own step, then `npm run build --ignore-scripts` after its own fetch step. The `--ignore-scripts` flag stops the prebuild from fetching a second time, so the check must stay a separate step there.
 - The daily workflow does not commit or push the snapshot, because the file is ignored by git. Vercel runs `npm run build` itself on every deploy, which fetches fresh events in the prebuild step.
 - GitHub can start scheduled runs hours late, so the daily workflow has two crons (11:00 and 15:00 UTC). Each successful run is followed by the Deploy workflow, so there can be two fresh deploys a day. A separate alert job with `if: always() && needs.refresh.result != 'success'` opens one issue with the exact title `Daily events failed`, or adds a comment to the open one with that exact title, using the workflow token (`issues: write`); no new secret is needed. The alert job needs no checkout and passes `--repo`, so it also reports a timeout, a cancel, or a checkout failure. The refresh run fails when the saved snapshot day is not today in Colfax time, so a fetch that keeps an old file shows up as an alert.
