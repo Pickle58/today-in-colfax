@@ -70,7 +70,10 @@ function buildSummary(text) {
  * The hook URL comes from VERCEL_DEPLOY_HOOK_URL, or from .env.deploy when the
  * variable is not set. Only an https URL on vercel.com is used, so a bad file
  * cannot send the request to some other host. The URL is never printed.
- * Returns 'started', 'missing' (no URL set) or 'failed' (bad URL or call failed).
+ * Returns { ok: true } when the hook accepts the call, { ok: false, reason:
+ * 'missing' } when no URL is set, or { ok: false, reason: 'text' } with a
+ * short cause (bad URL, timeout, network error, HTTP status). The URL is never
+ * printed or logged.
  */
 async function deploy() {
   let value = (process.env.VERCEL_DEPLOY_HOOK_URL ?? '').trim();
@@ -83,24 +86,31 @@ async function deploy() {
       }
     }
   }
-  if (!value) return 'missing';
+  if (!value) return { ok: false, reason: 'missing' };
 
   let url;
   try {
     url = new URL(value);
   } catch {
-    return 'failed';
+    return { ok: false, reason: 'the hook URL is not a valid URL' };
   }
-  if (url.protocol !== 'https:' || !/(^|\.)vercel\.com$/i.test(url.hostname)) return 'failed';
+  if (url.protocol !== 'https:' || !/(^|\.)vercel\.com$/i.test(url.hostname)) {
+    return { ok: false, reason: 'the hook URL must be https on vercel.com' };
+  }
 
   try {
     const response = await fetch(url, {
       method: 'POST',
       signal: AbortSignal.timeout(DEPLOY_TIMEOUT_MS),
     });
-    return response.ok ? 'started' : 'failed';
-  } catch {
-    return 'failed';
+    if (response.ok) return { ok: true };
+    return { ok: false, reason: `the hook answered with HTTP ${response.status}` };
+  } catch (error) {
+    // Do not use error.message: it can include the hook URL.
+    if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
+      return { ok: false, reason: `the hook call timed out after ${DEPLOY_TIMEOUT_MS / 1000} s` };
+    }
+    return { ok: false, reason: 'the hook call failed with a network error' };
   }
 }
 
@@ -158,22 +168,20 @@ async function main() {
 
   // A good build is on disk. Now ask Vercel to publish the latest main.
   // Vercel runs its own build and event fetch, so this does not upload dist.
-  const result = await deploy();
-  if (result === 'started') {
+  const deployResult = await deploy();
+  if (deployResult.ok) {
     await addToLog([`--- ${stamp()} deploy started ---`, 'Asked Vercel to build and publish main.']);
     console.log(`Built. Log: ${LOG_FILE}. Live site deploy started.`);
-  } else if (result === 'missing') {
+  } else if (deployResult.reason === 'missing') {
     await addToLog([
       `--- ${stamp()} deploy skipped ---`,
       'No deploy hook set. Add VERCEL_DEPLOY_HOOK_URL to .env.deploy to update the live site.',
     ]);
     console.log(`Built. Log: ${LOG_FILE}. Live site not updated: no deploy hook set.`);
   } else {
-    await addToLog([
-      `--- ${stamp()} deploy failed ---`,
-      'The Vercel deploy hook did not answer with success. The last good site stays live.',
-    ]);
-    console.error(`Built, but the deploy hook failed. Log: ${LOG_FILE}`);
+    const line = `The Vercel deploy hook did not answer with success (${deployResult.reason}). The last good site stays live.`;
+    await addToLog([`--- ${stamp()} deploy failed ---`, line]);
+    console.error(`Built, but the deploy hook failed (${deployResult.reason}). Log: ${LOG_FILE}`);
     process.exitCode = 1;
   }
 }
