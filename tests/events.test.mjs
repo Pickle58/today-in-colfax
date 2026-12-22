@@ -4,6 +4,7 @@ import {
   EMPTY_SNAPSHOT,
   combineEvents,
   fetchEventsForDay,
+  fetchEventsForDays,
   groupUpcomingDays,
   hasEnded,
   orderTodayEvents,
@@ -482,6 +483,82 @@ test('fetchEventsForDay asks for the Colfax day and adds it to live events', asy
     assert.equal(result.events[0].title, 'Colfax City Council Meeting');
     assert.equal(result.events[0].day, '2026-12-21');
     assert.equal(result.events[0].timeLabel, '6:00 pm – 8:00 pm');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('fetchEventsForDays reads several days with one request and keeps each day', async () => {
+  const realFetch = globalThis.fetch;
+  try {
+    const urls = [];
+    globalThis.fetch = async (url) => {
+      urls.push(String(url));
+      return {
+        ok: true,
+        text: async () =>
+          JSON.stringify({
+            events: [
+              {
+                title: 'Tuesday Talk',
+                description: '',
+                url: 'https://colfax-ca.gov/event/talk',
+                start_date: '2026-12-22 10:00:00',
+                end_date: '2026-12-22 11:00:00',
+                all_day: false,
+                venue: { venue: 'Colfax Library', city: 'Colfax', address: '' },
+              },
+              {
+                title: 'Thursday Fair',
+                description: '',
+                url: 'https://colfax-ca.gov/event/fair',
+                start_date: '2026-12-24 09:00:00',
+                end_date: '2026-12-24 12:00:00',
+                all_day: false,
+                venue: { venue: 'Colfax', city: 'Colfax', address: '' },
+              },
+              {
+                title: 'Outside Range',
+                description: '',
+                url: '',
+                start_date: '2026-12-30 09:00:00',
+                end_date: '2026-12-30 10:00:00',
+                all_day: false,
+                venue: { venue: 'Colfax', city: 'Colfax', address: '' },
+              },
+            ],
+          }),
+      };
+    };
+    const days = ['2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26'];
+    const result = await fetchEventsForDays(days);
+    assert.equal(urls.length, 1);
+    assert.match(urls[0], /start_date=2026-12-22&end_date=2026-12-26/);
+    assert.deepEqual(result.failedSources, []);
+    assert.deepEqual(
+      result.events
+        .map((event) => [event.day, event.title])
+        .sort((a, b) => a[0].localeCompare(b[0])),
+      [
+        ['2026-12-22', 'Tuesday Talk'],
+        ['2026-12-24', 'Thursday Fair'],
+      ],
+    );
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('fetchEventsForDays reports a failed source once and never throws', async () => {
+  const realFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => {
+      throw new Error('offline');
+    };
+    const result = await fetchEventsForDays(['2026-12-22', '2026-12-23']);
+    assert.deepEqual(result.events, []);
+    assert.deepEqual(result.failedSources, ['City of Colfax']);
+    assert.deepEqual(await fetchEventsForDays([]), { events: [], failedSources: [] });
   } finally {
     globalThis.fetch = realFetch;
   }

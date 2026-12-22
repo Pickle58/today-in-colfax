@@ -131,6 +131,8 @@ function isRoutine(text: string, timeLabel: string): boolean {
 }
 
 type RawEvent = {
+  /** YYYY-MM-DD day the event starts on. */
+  day: string;
   title: string;
   town: string;
   timeLabel: string;
@@ -156,11 +158,11 @@ type Source = {
  * lets a browser read it, so it is the only one here. The town calendars that
  * do not are read at build time by scripts/fetch-events.mjs.
  */
-function sources(day: string): Source[] {
+function sources(startDay: string, endDay = startDay): Source[] {
   return [
     {
       name: 'City of Colfax',
-      url: `https://colfax-ca.gov/wp-json/tribe/events/v1/events?start_date=${day}&end_date=${day}&per_page=20`,
+      url: `https://colfax-ca.gov/wp-json/tribe/events/v1/events?start_date=${startDay}&end_date=${endDay}&per_page=50`,
       calendar: 'https://colfax-ca.gov/events/',
       town: 'Colfax',
     },
@@ -458,6 +460,7 @@ function buildEvent(raw: RawEvent): LocalEvent | null {
   const title = raw.title.replace(/\s+/g, ' ').trim();
   if (!title || CLOSURE.test(title)) return null;
   return {
+    day: raw.day,
     title,
     town: raw.town || 'Nevada County',
     timeLabel: raw.timeLabel,
@@ -486,15 +489,21 @@ type TribeEvent = {
   venue?: { venue?: string; city?: string; address?: string };
 };
 
-export function parseTribe(data: unknown, source: Source, day: string): RawEvent[] {
+export function parseTribe(
+  data: unknown,
+  source: Source,
+  days: string | string[],
+): RawEvent[] {
   const payload = data as { events?: TribeEvent[] } | null;
   if (!payload?.events) return [];
+  const allowed = Array.isArray(days) ? days : [days];
   const out: RawEvent[] = [];
   const sourceTown = source.town;
 
   for (const item of payload.events) {
     const start = String(item.start_date ?? '');
-    if (!start.startsWith(day)) continue;
+    const day = start.slice(0, 10);
+    if (!allowed.includes(day)) continue;
     const startTime = start.split(' ')[1] ?? '';
     const [hour, minute] = startTime.split(':').map(Number);
     const minutes = Number.isFinite(hour) ? hour * 60 + (minute || 0) : 0;
@@ -510,6 +519,7 @@ export function parseTribe(data: unknown, source: Source, day: string): RawEvent
     if (!isLocalPlace(place, sourceTown)) continue;
     const allDay = Boolean(item.all_day);
     out.push({
+      day,
       title: toText(item.title),
       town: detectTown(`${place} ${toText(item.description)}`, sourceTown),
       timeLabel: allDay ? 'All day' : timeRange(minutes, endMinutes, false),
@@ -545,19 +555,22 @@ async function fetchText(url: string, timeoutMs = 9000): Promise<string> {
   }
 }
 
-async function readSource(source: Source, day: string): Promise<RawEvent[]> {
+async function readSource(source: Source, days: string[]): Promise<RawEvent[]> {
   const body = await fetchText(source.url);
   const data = JSON.parse(body) as unknown;
-  return parseTribe(data, source, day);
+  return parseTribe(data, source, days);
 }
 
 /**
- * Find all real events for a day. Never throws.
- * A source that fails is reported by name, not hidden.
+ * Find all real events for a list of days with one calendar request. Never
+ * throws. A source that fails is reported by name, not hidden. Each event keeps
+ * the day it starts on.
  */
-export async function fetchEventsForDay(day: string): Promise<EventFetchResult> {
-  const list = sources(day);
-  const results = await Promise.allSettled(list.map((source) => readSource(source, day)));
+export async function fetchEventsForDays(days: string[]): Promise<EventFetchResult> {
+  if (days.length === 0) return { events: [], failedSources: [] };
+  const range = [...days].sort();
+  const list = sources(range[0], range[range.length - 1]);
+  const results = await Promise.allSettled(list.map((source) => readSource(source, days)));
 
   const found: RawEvent[] = [];
   const failedSources: string[] = [];
@@ -570,11 +583,16 @@ export async function fetchEventsForDay(day: string): Promise<EventFetchResult> 
   const resolved: LocalEvent[] = [];
   for (const raw of found) {
     const event = buildEvent(raw);
-    if (event) resolved.push({ ...event, day });
+    if (event) resolved.push(event);
   }
 
   return {
     events: combineEvents(resolved),
     failedSources,
   };
+}
+
+/** Find all real events for one day. Never throws. */
+export async function fetchEventsForDay(day: string): Promise<EventFetchResult> {
+  return fetchEventsForDays([day]);
 }

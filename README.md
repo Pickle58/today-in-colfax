@@ -151,7 +151,7 @@ and click "Run workflow". Only one run happens at a time.
   repeat the all-branch feed; school district feeds list mostly closures and
   internal school notices. The City of Colfax calendar is read live instead.
 - On every visit: the City of Colfax calendar for today and the next five days,
-  read in the browser.
+  read in the browser. The next few days use one request for the whole range.
 - The page shows the first three events for today. The rest sit behind a
   "More today" toggle. An event that has already ended (its end time is known
   and has passed in Colfax time) moves below current events and shows "ended"
