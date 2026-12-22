@@ -114,6 +114,7 @@ const dateLine = formatLongDate(buildDate);
     EVENT_LINKS,
     combineEvents,
     fetchEventsForDay,
+    fetchEventsForDays,
     groupUpcomingDays,
     hasEnded,
     orderTodayEvents,
@@ -770,18 +771,21 @@ const dateLine = formatLongDate(buildDate);
       paintToday(result.events);
     });
 
-    const upcomingTask = Promise.all(
-      upcoming.map((day) =>
-        fetchEventsForDay(day).then((result) => {
-          failedSources.push(...result.failedSources);
-          if (result.failedSources.length === 0) lastLiveUpcoming.set(day, result.events);
-          return { day, events: lastLiveUpcoming.get(day) ?? [] };
-        }),
-      ),
-    ).then((byDay) => {
-      const liveByDay = new Map(byDay.map((entry) => [entry.day, entry.events]));
+    const upcomingTask = fetchEventsForDays(upcoming).then((result) => {
+      failedSources.push(...result.failedSources);
+      if (result.failedSources.length === 0) {
+        for (const day of upcoming) {
+          lastLiveUpcoming.set(
+            day,
+            result.events.filter((event) => event.day === day),
+          );
+        }
+      }
       upcomingEvents = upcoming.flatMap((day) =>
-        combineEvents(savedUpcoming.filter((event) => event.day === day), liveByDay.get(day) ?? []),
+        combineEvents(
+          savedUpcoming.filter((event) => event.day === day),
+          lastLiveUpcoming.get(day) ?? [],
+        ),
       );
       upcomingLoaded = true;
       refreshStamp();
