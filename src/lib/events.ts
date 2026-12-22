@@ -555,10 +555,25 @@ async function fetchText(url: string, timeoutMs = 9000): Promise<string> {
   }
 }
 
+type TribeResponse = {
+  events?: TribeEvent[];
+  total_pages?: number;
+};
+
 async function readSource(source: Source, days: string[]): Promise<RawEvent[]> {
-  const body = await fetchText(source.url);
-  const data = JSON.parse(body) as unknown;
-  return parseTribe(data, source, days);
+  const events: RawEvent[] = [];
+  let page = 1;
+  let totalPages = 1;
+  do {
+    const url = page === 1 ? source.url : `${source.url}&page=${page}`;
+    const data = JSON.parse(await fetchText(url)) as TribeResponse | null;
+    events.push(...parseTribe(data, source, days));
+    const reported = Number(data?.total_pages);
+    if (reported > 20) throw new Error('too many pages');
+    totalPages = reported > 1 ? reported : 1;
+    page += 1;
+  } while (page <= totalPages);
+  return events;
 }
 
 /**

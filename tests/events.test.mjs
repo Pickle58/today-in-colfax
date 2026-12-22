@@ -549,6 +549,45 @@ test('fetchEventsForDays reads several days with one request and keeps each day'
   }
 });
 
+test('fetchEventsForDays follows extra calendar pages when the range has more results', async () => {
+  const realFetch = globalThis.fetch;
+  try {
+    const urls = [];
+    globalThis.fetch = async (url) => {
+      urls.push(String(url));
+      const page = String(url).includes('&page=2') ? 2 : 1;
+      return {
+        ok: true,
+        text: async () =>
+          JSON.stringify({
+            total_pages: 2,
+            events: [
+              {
+                title: `Page ${page} Fair`,
+                description: '',
+                url: `https://colfax-ca.gov/event/page-${page}`,
+                start_date: '2026-12-22 10:00:00',
+                end_date: '2026-12-22 11:00:00',
+                all_day: false,
+                venue: { venue: 'Colfax', city: 'Colfax', address: '' },
+              },
+            ],
+          }),
+      };
+    };
+    const result = await fetchEventsForDays(['2026-12-22', '2026-12-26']);
+    assert.equal(urls.length, 2);
+    assert.match(urls[1], /start_date=2026-12-22&end_date=2026-12-26&per_page=50&page=2/);
+    assert.deepEqual(result.failedSources, []);
+    assert.deepEqual(
+      result.events.map((event) => event.title).sort(),
+      ['Page 1 Fair', 'Page 2 Fair'],
+    );
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
 test('fetchEventsForDays reports a failed source once and never throws', async () => {
   const realFetch = globalThis.fetch;
   try {
